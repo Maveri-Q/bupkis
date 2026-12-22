@@ -2,7 +2,7 @@
 
 Subscriptions that can only charge you for a month if you showed up that month.
 
-> **Status: early.** The two contracts work on Stellar testnet. There are no web pages yet.
+> **Status: early.** The contracts and a working demo run on Stellar testnet.
 > Testnet only, with pretend money. **Not audited.** The name is a working name.
 
 ## The rule
@@ -27,19 +27,37 @@ you came. The proof is a fingerprint (passkey) sign-in made in that month. No si
 
 A visit and a payment approval are signed differently, so neither can be used as the other.
 
+## Try it
+
+```sh
+npm install
+npm run dev      # then open http://localhost:5200
+```
+
+You play both sides: a customer who forgets, and a seller who wants the money anyway. A demo month
+is two minutes. You need a device with a fingerprint, face or PIN passkey, and Chrome or Edge:
+the demo uses `pass.localhost`, which some other browsers do not open.
+
+The sign-in page runs at its own address (`pass.localhost`), apart from the seller (`localhost`).
+Browsers tie a passkey to the address it was made on, so the seller's page cannot ask for it.
+
 ## Check it
 
 ```sh
+npm test                          # page logic
+npm run test:browser              # the whole story in a real browser on testnet, about 3 minutes
+npm run attack                    # a dishonest seller against the contracts on testnet
 cargo test                        # contract tests
 python scripts/planted_bugs.py    # breaks the contracts on purpose; the tests must notice
 ```
 
-`scripts/testnet-attacks.mjs` plays a dishonest seller on real testnet with a real browser.
-It needs `@stellar/stellar-sdk` and `playwright`, which this repo does not install yet.
+`npm run attack` needs the contracts built first: `stellar contract build`.
+The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or run
+`npx playwright install chromium` once.
 
 ## Known limits
 
-- The passkey in the attack script is the browser's test device, not a real finger on a phone.
+- The automatic tests use the browser's test passkey, not a real finger on a phone.
 - A seller could build a fake copy of the sign-in page and talk someone into making an account
   there. The contracts cannot stop that, just as a bank cannot stop a fake bank website.
 - A visit proves someone signed in, not that they enjoyed or used the service for long.
@@ -51,6 +69,10 @@ It needs `@stellar/stellar-sdk` and `playwright`, which this repo does not insta
   0.008 XLM, against 24 on testnet. We have not priced the other calls there.
 - Records of customers who stay away go to sleep after about a week and wake on the next call.
   That is tested in the local simulator, not yet by waiting a week on testnet.
-- If someone loses their passkey, there is no recovery yet.
+- If someone loses their passkey, there is no recovery. A passkey synced to another device can find
+  its account again with "I already have one", but we have not tested that on two real devices.
+- The demo keeps throwaway testnet keys in the browser to pay network fees. They hold no real money.
+- The demo's refusals come from the network's dry run, so there is no failed transaction to open.
+  `npm run attack` also sends the main cheats for real and checks that they fail.
 - The monthly stamp uses Stellar's built-in randomness. We have not studied whether a network
   validator could influence it.
