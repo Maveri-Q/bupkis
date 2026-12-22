@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from "react";
+import { balanceOf, explain, loadPlan, money, monthClock } from "../billing/billing.ts";
+import { openPass } from "../bridge.ts";
+import { NETWORK } from "../network.ts";
+import { PASS_ORIGIN } from "../sites.ts";
+import { ContractRefusal } from "../stellar/client.ts";
+import { MONTH_SECS, PRICE, addMark, charge, chargeWithoutVisit, openShop, savedShop, saveShop, type Mark, type Saved } from "./desk.ts";
+
+type Clock = () => { month: number; secondsLeft: number };
+type Note = { id: number; tone: "good" | "refused" | "problem"; words: string; hash?: string };
+
+export function ShopPage() {
+  const [shop, setShopState] = useState<Saved | null>(savedShop);
+  const [clock, setClock] = useState<Clock | null>(null);
+  const [now, setNow] = useState({ month: 0, secondsLeft: 0 });
+  const [busy, setBusy] = useState<string | null>(null);
+  const [notes, setNotes] = useState<Note[]>([]);
+  const [balance, setBalance] = useState<bigint | null>(null);
+  const noteId = useRef(0);
+
+  const setShop = (s: Saved | null) => { saveShop(s); setShopState(s); };
+  const say = (n: Omit<Note, "id">) => setNotes((old) => [{ id: ++noteId.current, ...n }, ...old].slice(0, 5));
+
+  const plan = shop?.plan;
+  useEffect(() => {
+    if (plan === undefined) return;
+    let live = true;
+    loadPlan(plan).then(monthClock).then((c) => { if (live) { setClock(() => c); setNow(c()); } })
+      .catch((e: unknown) => { if (live) say({ tone: "problem", words: explain(e) }); });
+    return () => { live = false; };
+  }, [plan]);
+  useEffect(() => {
+    if (!clock) return;
+    const t = setInterval(() => setNow(clock()), 1000);
+    return () => clearInterval(t);
+  }, [clock]);
+  const user = shop?.user;
+  useEffect(() => { if (user) balanceOf(user).then(setBalance).catch(() => setBalance(null)); }, [user, notes]);
+
+  const run = async (label: string, job: () => Promise<void>) => {
+    setBusy(label);
+    try { await job(); } catch (e) { say({ tone: "problem", words: explain(e) }); } finally { setBusy(null); }
+  };
+  /** A cheat should end in a refusal. Anything the network did not refuse is reported as it is. */
+  const cheat = (label: string, job: () => Promise<{ hash: string; amount: bigint }>) => run(label, async () => {
+    const month = clock!().month;
+    try {
+      const r = await job();
+      say({ tone: "problem", words: `That went through and took ${money(r.amount)}. It should not have.`, hash: r.hash });
+    } catch (e) {
+      if (!(e instanceof ContractRefusal)) throw e;
+      setShop({ ...shop!, marks: addMark(shop!.marks, { month, kind: "refused" }) });
+      say({ tone: "refused", words: `Refused. ${explain(e)} You got nothing.` });
+    }
+  });
+
+  if (!shop) {
+    return (
+      <Frame>
+        <div className="start">
+          <button className="big" disabled={!!busy} onClick={() => run("Opening the shop on the test network, about 20 seconds", async () => {
+            const id = await openShop();
+            setShop({ plan: id, joinedMonth: 0, sub: null, user: null, cancelled: false, last: null, marks: [] });
+          })}>Try it</button>
+          <p>You will play both sides: a customer who forgets, and a seller who wants the money anyway. It takes about five minutes and uses pretend money.</p>
+          <Notes notes={notes} busy={busy} />
+        </div>
+      </Frame>
+    );
+  }
+
+  const joined = shop.sub !== null;
+  const mark = shop.marks.find((m) => m.month === now.month);
+  const signedIn = mark?.kind === "paid" || mark?.kind === "free";
+  const earned = shop.marks.filter((m) => m.kind === "paid").length;
+  const active = joined && !shop.cancelled;
+
+  const joinNow = () => run("Waiting for the sign-in window", async () => {
+    const a = await openPass(PASS_ORIGIN, { kind: "join", plan: shop.plan });
+    setShop({ ...shop, sub: a.sub, user: a.user, cancelled: false, joinedMonth: joined ? shop.joinedMonth : clock!().month });
+    say({ tone: "good", words: "You joined. Nothing has been charged." });
+  });
+  const signIn = () => run("Waiting for the sign-in window", async () => {
+    const { touch } = await openPass(PASS_ORIGIN, { kind: "visit", sub: shop.sub! });
+    setBusy("Settling this month");
+    const month = clock!().month;
+    const { hash, amount } = await charge(shop.sub!, touch);
+    setShop({ ...shop, last: touch, marks: addMark(shop.marks, { month, kind: amount > 0n ? "paid" : "free", hash }) });
+    say({ tone: "good", words: amount > 0n ? `You showed up, so ${money(amount)} went to the seller.` : "You showed up. This month is free.", hash });
+  });
+  const cancelNow = () => run("Waiting for the sign-in window", async () => {
+    await openPass(PASS_ORIGIN, { kind: "cancel", sub: shop.sub! });
+    setShop({ ...shop, cancelled: true });
+    say({ tone: "good", words: "You cancelled. The seller had no say." });
+  });
+
+  return (
+    <Frame>
+      {!clock ? <p className="loading">Reading the shop from the test network…</p> : (
+        <>
+          <Card month={now.month} secondsLeft={now.secondsLeft} joinedMonth={joined ? shop.joinedMonth : null} marks={shop.marks} />
+          <Notes notes={notes} busy={busy} />
+          <div className="sides">
+            <section className="app">
+              <h2>Stretch, a ten-minute daily stretch</h2>
+              <p className="who">What the customer sees</p>
+              {!joined && <>
+                <p>{money(PRICE)} for each month you use it. The first month is free.</p>
+                <button disabled={!!busy} onClick={joinNow}>Start my free month</button>
+              </>}
+              {active && (signedIn ? (
+                <>
+                  <p>You are in. Reach up, hold for five breaths, then fold forward slowly.</p>
+                  <p>Now pretend you forget about Stretch. Wait for the next month, then try to charge yourself as the seller.</p>
+                </>
+              ) : (
+                <>
+                  <p>Sign in to open this month's stretches. Or don't, and see what the seller can do about it.</p>
+                  <button disabled={!!busy} onClick={signIn}>Sign in to Stretch</button>
+                </>
+              ))}
+              {active && <button className="quiet" disabled={!!busy} onClick={cancelNow}>Cancel subscription</button>}
+              {joined && shop.cancelled && <>
+                <p>You cancelled. The seller can still try to charge you.</p>
+                <button disabled={!!busy} onClick={joinNow}>Join again</button>
+              </>}
+              {balance !== null && <p className="sum">Your pass holds <b>{money(balance)}</b></p>}
+            </section>
+
+            <section className="desk">
+              <h2>Take their money, if you can</h2>
+              <p className="who">What the seller sees</p>
+              {!joined ? <p>No customers yet. Start the free month first.</p> : <>
+                <p>{signedIn ? "Your customer came this month, and it is settled. Try to charge again." : "Your customer has not come this month. You would like the money anyway."}</p>
+                <button disabled={!!busy} onClick={() => cheat("Faking a sign-in and sending the charge", () => chargeWithoutVisit(shop.sub!, shop.plan))}>Charge without a sign-in</button>
+                <button disabled={!!busy || !shop.last} onClick={() => cheat("Sending the old sign-in", () => charge(shop.sub!, shop.last!))}>Reuse their last sign-in</button>
+                {!shop.last && <p className="hint">They have not signed in yet, so there is nothing to reuse.</p>}
+              </>}
+              <p className="sum">You have earned <b>{money(PRICE * BigInt(earned))}</b></p>
+            </section>
+          </div>
+          <button className="reset" disabled={!!busy} onClick={() => { setShop(null); setClock(null); setNotes([]); setBalance(null); }}>Start over with a new shop</button>
+        </>
+      )}
+    </Frame>
+  );
+}
+
+function Frame({ children }: { children: React.ReactNode }) {
+  return (
+    <main>
+      <header>
+        <h1>A subscription that can't charge you for a month you didn't use</h1>
+        <p>To take a month's money, the seller needs your fingerprint sign-in from that month. If you forget, there is no sign-in and no charge.</p>
+      </header>
+      {children}
+      <footer>
+        <p>Stellar test network only, with pretend money. Not audited. <a href={`${PASS_ORIGIN}/pass/`} target="_blank" rel="noreferrer">Open your pass</a></p>
+      </footer>
+    </main>
+  );
+}
+
+/** The attendance card: a stamp for each month they came, and an empty box for each they did not. */
+function Card({ month, secondsLeft, joinedMonth, marks }: { month: number; secondsLeft: number; joinedMonth: number | null; marks: Mark[] }) {
+  const first = Math.max(joinedMonth ?? month, month - 6);
+  const boxes = Array.from({ length: 8 }, (_, i) => first + i);
+  const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
+  return (
+    <section className="card" aria-label="Attendance card">
+      <p className="clock">Month {month + 1} ends in <b>{clock}</b>. A month lasts {MONTH_SECS / 60} minutes here.</p>
+      <ol>
+        {boxes.map((m) => {
+          const mark = marks.find((x) => x.month === m);
+          const past = joinedMonth !== null && m < month;
+          const state = mark?.kind === "paid" || mark?.kind === "free" ? "came" : past || mark ? "away" : "ahead";
+          return (
+            <li key={m} className={`${state}${m === month ? " now" : ""}`} aria-current={m === month ? "true" : undefined}>
+              <span className="name">Month {m + 1}</span>
+              {state === "came" && <span className="stamp">Came</span>}
+              <span className="cost">{mark?.kind === "paid" ? money(PRICE) : mark?.kind === "free" ? "Free" : state === "away" ? (past ? "Away, no charge" : "Charge refused") : ""}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function Notes({ notes, busy }: { notes: Note[]; busy: string | null }) {
+  return (
+    <div className="notes" aria-live="polite">
+      {busy && <p className="busy">{busy}…</p>}
+      {notes.map((n, i) => (
+        <p key={n.id} className={`${n.tone}${i ? " older" : ""}`}>
+          {n.words} {n.hash && <a href={`${NETWORK.explorer}/tx/${n.hash}`} target="_blank" rel="noreferrer">See it on Stellar</a>}
+        </p>
+      ))}
+    </div>
+  );
+}
