@@ -202,7 +202,7 @@ const ctl=await asPass(seller,token,"transfer",[cad(ben),addr(seller),i128(90n*X
 console.log("\n-- honest use");
 await fresh(0); const t=await A.touch(wrap(await read("visit",u32(0)))); r=await submit(seller,billOp(0,t)); check("Ada really signs in: billed 9, straight to the seller",r.value===9n*XLM&&before[0]-(await bal(ada))===9n*XLM,r.hash);
 check("billing her again this month: refused",err(await tryBill(0,t),6));
-await fresh(1); const v2=wrap(await read("visit",u32(2))); const t2=await B.touch(v2); await fresh(0); r=await tryBill(1,t2); check("Ben visits the other shop; the first shop tries to use it: refused",err(r,1),why(r));
+await fresh(1); const v2=wrap(await read("visit",u32(2))); const t2=await B.touch(v2); await fresh(0); r=await tryBill(1,t2); check("Ben visits the other shop; the first shop tries to use it: refused",err(r,11),why(r));
 await fresh(1); const t3=await B.touch(wrap(await read("visit",u32(2)))); r=await submit(other,billOp(2,t3)); const twice=await tryBill(2,t3); check("the shop he did visit is paid 5, nothing more",r.value===5n*XLM&&before[1]-(await bal(ben))===5n*XLM,r.hash);
 check("that shop tries to charge the same month twice: refused",err(twice,6),why(twice));
 r=await asPass(seller,bill,"cancel",[u32(0)],(p)=>forge(fakeKey.privateKey,p)); check("seller cannot cancel for Ada",!r.ok,why(r));

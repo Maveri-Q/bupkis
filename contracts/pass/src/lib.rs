@@ -10,13 +10,14 @@ use soroban_sdk::{
     Bytes, BytesN, Env, Vec,
 };
 
+/// Numbered apart from the billing contract, whose callers see these too.
 #[contracterror]
 #[derive(Copy, Clone, Debug, PartialEq)]
 #[repr(u32)]
 pub enum Error {
-    NotThisRequest = 1,
-    WrongSite = 2,
-    NoTouch = 3,
+    NotThisRequest = 11,
+    WrongSite = 12,
+    NoTouch = 13,
 }
 
 #[contracttype]
