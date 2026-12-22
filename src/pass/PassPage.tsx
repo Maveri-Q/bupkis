@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Logo } from "../brand/Logo.tsx";
 import { balanceOf, explain, loadPlan, loadSub, money, monthClock, type Plan, type Sub } from "../billing/billing.ts";
 import { answer, readAsk, type Answer } from "../bridge.ts";
 import { CEILING_MONTHS, cancel, createPass, feePayer, findPass, join, savedPass, showUp, type Pass } from "./account.ts";
@@ -23,8 +24,10 @@ export function PassPage() {
   }
   return (
     <main>
-      <p className="brand">Bupkis</p>
-      <p className="where">You are on <b>{location.host}</b></p>
+      <header>
+        <Logo />
+        <p>You are on <b>{location.host}</b></p>
+      </header>
       {!pass ? <GetPass onDone={setPass} /> : request ? <Request pass={pass} /> : <Home pass={pass} />}
       <footer>Test network only, with pretend money. Not audited.</footer>
     </main>

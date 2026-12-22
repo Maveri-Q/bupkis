@@ -38,6 +38,9 @@ test("a customer who forgets is never charged, whatever the seller tries", async
 
   await page.goto("/");
   await page.screenshot({ path: "test-results/1-start.png", fullPage: true });
+  await page.getByRole("button", { name: "January: came, $9" }).click();
+  await expect(page.getByText("The seller tried to charge for January.")).toBeVisible();
+  await expect(page.getByText("$18")).toBeVisible();
   await page.getByRole("button", { name: "Try it" }).click();
   await expect(page.getByRole("button", { name: "Start my free month" })).toBeVisible();
 
@@ -127,8 +130,12 @@ test("a customer who forgets is never charged, whatever the seller tries", async
 
   // small screen
   await page.setViewportSize({ width: 375, height: 800 });
+  await expect(page.getByRole("button", { name: "Join again" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Charge without a sign-in" })).toBeHidden();
+  await page.getByRole("button", { name: "Seller", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Charge without a sign-in" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await page.screenshot({ path: "test-results/7-phone.png", fullPage: true });
+  await page.screenshot({ path: "test-results/7-phone.png" });
 
   expect([...hosts].sort()).toEqual(["friendbot.stellar.org", "localhost:5210", "pass.localhost:5210", "soroban-testnet.stellar.org"]);
   expect(problems).toEqual([]);

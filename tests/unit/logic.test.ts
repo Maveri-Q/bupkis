@@ -6,6 +6,7 @@ import { futureAddress } from "../../src/pass/account.ts";
 import { rawSignature, visitChallenge } from "../../src/pass/passkey.ts";
 import { fakeSignIn } from "../../src/shop/cheat.ts";
 import { addMark, type Mark } from "../../src/shop/desk.ts";
+import { MONTHS, toggleMonth, yearCost, type Year } from "../../src/shop/year.ts";
 import { ContractRefusal } from "../../src/stellar/client.ts";
 import { StrKey } from "@stellar/stellar-sdk";
 
@@ -81,4 +82,19 @@ it("a pass address is known before the account exists", () => {
   const a = futureAddress(g, new Uint8Array(32)), b = futureAddress(g, new Uint8Array(32).fill(1));
   expect(StrKey.isValidContract(StrKey.encodeContract(a))).toBe(true);
   expect(a).not.toEqual(b);
+});
+
+describe("the example year", () => {
+  const year: Year = { came: MONTHS.map((_, i) => i < 2), tried: 2 };
+  it("charges only for months with a sign-in", () => {
+    expect(yearCost(year, 9)).toEqual({ ordinary: 108, here: 18 });
+    expect(yearCost(toggleMonth(year, 5), 9).here).toBe(27);
+  });
+  it("shows the refusal on a month nobody came, and on none when every month has a sign-in", () => {
+    expect(toggleMonth(year, 0).tried).toBe(0);
+    expect(toggleMonth(year, 2).tried).toBe(3);
+    const full = MONTHS.reduce<Year>((y, _, i) => (y.came[i] ? y : toggleMonth(y, i)), year);
+    expect(full.tried).toBeNull();
+    expect(yearCost(full, 9)).toEqual({ ordinary: 108, here: 108 });
+  });
 });

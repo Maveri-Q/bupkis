@@ -2,21 +2,23 @@
 :root { --ink: #12233f; --paper: #ffffff; --edge: #1f3fbf; --soft: #e9eefb; --stop: #a8231a; color: var(--ink); background: var(--soft); font: 1.0625rem/1.5 "Segoe UI Variable Text", "Avenir Next", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 30rem; min-height: 100vh; margin: 0 auto; padding: 1.25rem; background: var(--paper); border-top: 10px solid var(--edge); display: flex; flex-direction: column; gap: 1.5rem; }
-.brand { margin: 0 0 -1rem; font: 700 1.375rem/1 Rockwell, "Roboto Slab", "American Typewriter", serif; color: var(--edge); }
-.where { margin: 0; font-size: .9375rem; }
-h1 { font: 700 1.75rem/1.15 "Segoe UI Variable Display", "Avenir Next", system-ui, sans-serif; letter-spacing: -.015em; margin: 0 0 .75rem; text-wrap: balance; overflow-wrap: anywhere; }
+p { text-wrap: pretty; }
+main { max-width: 30rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 1.5rem; background: var(--paper); display: flex; flex-direction: column; }
+header { margin: 0 -1.5rem 1.75rem; padding: 1rem 1.5rem; background: var(--edge); color: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
+header p { margin: 0; font-size: .9375rem; }
+.logo { display: block; height: 2.25rem; width: auto; }
+h1 { font: 700 1.75rem/1.15 "Segoe UI Variable Display", "Avenir Next", system-ui, sans-serif; letter-spacing: -.015em; margin: 0 0 1rem; text-wrap: balance; overflow-wrap: anywhere; }
 section { flex: 1; }
-.terms { padding-left: 1.1rem; margin: 0 0 1.25rem; }
-.terms li { margin-bottom: .5rem; }
-.cost { font-size: 1.1875rem; }
-button { font: inherit; font-weight: 650; width: 100%; padding: .8rem 1rem; margin-top: .6rem; color: #fff; background: var(--edge); border: 2px solid var(--edge); border-radius: 10px; cursor: pointer; }
+.terms { list-style: none; padding: 0; margin: 0 0 1.25rem; border-top: 1px solid #c4cfee; }
+.terms li { padding: .7rem 0; border-bottom: 1px solid #c4cfee; }
+.cost { font-size: 1.1875rem; margin: 0 0 1.25rem; padding: 1rem 1.1rem; background: var(--soft); border-radius: 10px; }
+button { font: inherit; font-weight: 650; width: 100%; min-height: 3.25rem; padding: .8rem 1rem; margin-top: .6rem; color: #fff; background: var(--edge); border: 2px solid var(--edge); border-radius: 10px; cursor: pointer; }
 button.quiet { color: var(--edge); background: none; }
 button:disabled { opacity: .5; cursor: default; }
 button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .status { min-height: 3rem; }
 .problem { color: var(--stop); font-weight: 600; }
-.subs { list-style: none; padding: 0; }
-.subs li { padding: 1rem 0; border-top: 2px solid var(--soft); }
+.subs { list-style: none; padding: 0; margin: 1.25rem 0 0; }
+.subs li { padding: 1rem 0; border-top: 1px solid #c4cfee; }
 .subs p { margin: 0 0 .25rem; }
-footer { font-size: .875rem; }
+footer { font-size: .875rem; padding: 1rem 0; }
