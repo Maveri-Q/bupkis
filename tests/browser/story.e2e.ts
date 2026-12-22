@@ -75,17 +75,9 @@ test("a customer who forgets is never charged, whatever the seller tries", async
   await expect(news).toContainText("This month is free");
   await closed;
 
-  // a sign-in window left open must not keep showing last month's price
-  const sub = await page.evaluate(() => (JSON.parse(localStorage.getItem("shop")!) as { sub: number }).sub);
-  const left = await context.newPage();
-  await left.goto(`http://pass.localhost:5210/pass/?ask=visit&id=${sub}&from=http://localhost:5210`);
-  await expect(left.getByText("already settled")).toBeVisible();
-  await page.bringToFront();
   await expect(page.getByText("Your pass holds 100 XLM")).toBeVisible();
 
   // a new month, and nobody came
-  await expect(left.getByText("Signing in lets them charge you 9 XLM for this month.")).toBeVisible({ timeout: 130_000 });
-  await left.close();
   await expect(page.getByText("Your customer has not come this month")).toBeVisible({ timeout: 130_000 });
   await page.getByRole("button", { name: "Charge without a sign-in" }).click();
   await expect(news).toContainText("Refused. That signature was not made with the customer's fingerprint key.");
@@ -104,9 +96,21 @@ test("a customer who forgets is never charged, whatever the seller tries", async
   await expect(news).toContainText("9 XLM went to the seller");
   await closed;
   await expect(page.getByText("Your pass holds 91 XLM")).toBeVisible();
+
+  // a sign-in window left open must not keep showing that this month costs nothing
+  const sub = await page.evaluate(() => (JSON.parse(localStorage.getItem("shop")!) as { sub: number }).sub);
+  const left = await context.newPage();
+  await left.goto(`http://pass.localhost:5210/pass/?ask=visit&id=${sub}&from=http://localhost:5210`);
+  await expect(left.getByText("already settled")).toBeVisible();
+  await page.bringToFront();
+
   await page.getByRole("button", { name: "Reuse their last sign-in" }).click();
   await expect(news).toContainText("Refused. This month has already been settled.");
   expect(await failedOnStellar()).toContain('"contract":6');
+
+  // next month the window left open asks for the money again, instead of still saying it is free
+  await expect(left.getByText("Signing in lets them charge you 9 XLM for this month.")).toBeVisible({ timeout: 130_000 });
+  await left.close();
 
   // cancel without the seller: straight on the sign-in page
   const mine = await context.newPage();

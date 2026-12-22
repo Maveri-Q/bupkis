@@ -1,9 +1,9 @@
-# No show, no charge
+# Bupkis
 
 Subscriptions that can only charge you for a month if you showed up that month.
 
 > **Status: early.** The contracts and a working demo run on Stellar testnet.
-> Testnet only, with pretend money. **Not audited.** The name is a working name.
+> Testnet only, with pretend money. **Not audited.**
 
 ## The rule
 

@@ -23,6 +23,7 @@ export function PassPage() {
   }
   return (
     <main>
+      <p className="brand">Bupkis</p>
       <p className="where">You are on <b>{location.host}</b></p>
       {!pass ? <GetPass onDone={setPass} /> : request ? <Request pass={pass} /> : <Home pass={pass} />}
       <footer>Test network only, with pretend money. Not audited.</footer>

@@ -154,6 +154,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main>
       <header>
+        <p className="brand">Bupkis</p>
         <h1>A subscription that can't charge you for a month you didn't use</h1>
         <p>To take a month's money, the seller needs your fingerprint sign-in from that month. If you forget, there is no sign-in and no charge.</p>
       </header>

@@ -18,8 +18,8 @@ export async function createPasskey(accountId: Uint8Array) {
   const made = await navigator.credentials.create({
     publicKey: {
       challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: "No show, no charge", id: location.hostname },
-      user: { id: own(accountId), name: "My pass (test money)", displayName: "My pass (test money)" },
+      rp: { name: "Bupkis", id: location.hostname },
+      user: { id: own(accountId), name: "Bupkis pass (test money)", displayName: "Bupkis pass (test money)" },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }], // P-256, the kind Stellar can check
       authenticatorSelection: { userVerification: "required", residentKey: "required" },
     },
