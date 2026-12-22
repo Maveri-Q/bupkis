@@ -38,6 +38,8 @@ You play both sides: a customer who forgets, and a seller who wants the money an
 is two minutes. You need a device with a fingerprint, face or PIN passkey, and Chrome or Edge:
 the demo uses `pass.localhost`, which some other browsers do not open.
 
+Every refused charge is also sent to Stellar for real, so each refusal has a public record you can open.
+
 The sign-in page runs at its own address (`pass.localhost`), apart from the seller (`localhost`).
 Browsers tie a passkey to the address it was made on, so the seller's page cannot ask for it.
 
@@ -72,7 +74,5 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 - If someone loses their passkey, there is no recovery. A passkey synced to another device can find
   its account again with "I already have one", but we have not tested that on two real devices.
 - The demo keeps throwaway testnet keys in the browser to pay network fees. They hold no real money.
-- The demo's refusals come from the network's dry run, so there is no failed transaction to open.
-  `npm run attack` also sends the main cheats for real and checks that they fail.
 - The monthly stamp uses Stellar's built-in randomness. We have not studied whether a network
   validator could influence it.

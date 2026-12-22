@@ -1,5 +1,5 @@
 import {
-  Account, BASE_FEE, Keypair, StrKey, TransactionBuilder, rpc, scValToNative,
+  Account, BASE_FEE, Keypair, SorobanDataBuilder, StrKey, TransactionBuilder, rpc, scValToNative,
   type Transaction, type xdr,
 } from "@stellar/stellar-sdk";
 import { NETWORK } from "../network.ts";
@@ -175,6 +175,40 @@ export async function send<T = unknown>(signer: Signer, op: xdr.Operation): Prom
     raw: done.returnValue,
   };
 }
+
+/**
+ * Sends a call the network is expected to refuse, so the refusal is on public record.
+ *
+ * A dry run gives no storage list for a call that fails, so the list is gathered from `reads`:
+ * calls that touch the same records. Returns null if it could not be recorded, which says
+ * nothing about the refusal itself.
+ */
+export async function recordRefusal(signer: Signer, op: xdr.Operation, reads: xdr.Operation[]) {
+  const keys = new Map<string, xdr.LedgerKey>();
+  for (const r of reads) {
+    const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
+      .addOperation(r).setTimeout(60).build();
+    const sim = await patiently(() => server.simulateTransaction(tx));
+    if (rpc.Api.isSimulationError(sim)) continue; // for example, a cancelled plan has no visit to read
+    const { readOnly, readWrite } = sim.transactionData.build().resources.footprint;
+    for (const k of [...readOnly, ...readWrite]) keys.set(k.toXdr("base64"), k);
+  }
+  const now = await networkTime();
+  const data = new SorobanDataBuilder()
+    .setReadOnly([...keys.values()])
+    .setResources(REFUSAL.instructions, REFUSAL.readBytes, 0)
+    .setResourceFee(REFUSAL.fee)
+    .build();
+  const tx = new TransactionBuilder(await loadAccount(signer.publicKey), { fee: String(REFUSAL.fee + 1000), networkPassphrase: NETWORK.passphrase })
+    .addOperation(op).setTimebounds(0, now + SIGN_SECS).setSorobanData(data).build();
+  const signed = await signer.sign(tx);
+  const sent = await patiently(() => server.sendTransaction(signed));
+  if (sent.status === "ERROR") return null;
+  const done = await server.pollTransaction(sent.hash, { attempts: 40, sleepStrategy: () => 1000 });
+  return done.status === "NOT_FOUND" ? null : { hash: sent.hash, refused: done.status === "FAILED" };
+}
+/** Comfortably more than one `bill` uses, so a refusal is never just a shortage of resources. */
+const REFUSAL = { instructions: 20_000_000, readBytes: 100_000, fee: 10_000_000 };
 
 /** A throwaway testnet key, kept in this browser. Never a real account. */
 export async function practiceKey(name: string): Promise<Signer> {

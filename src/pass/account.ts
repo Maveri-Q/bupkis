@@ -1,5 +1,5 @@
 import { Address, Operation, StrKey, TransactionBuilder, authorizeEntry, hash, rpc, xdr } from "@stellar/stellar-sdk";
-import { BILLING, TOKEN, XLM, address, call, currentVisit, i128, monthOnChain, touchVal, u32, type Plan, type Touch } from "../billing/billing.ts";
+import { BILLING, TOKEN, XLM, address, call, currentVisit, i128, monthOnChain, subscriptionOf, touchVal, u32, type Plan, type Touch } from "../billing/billing.ts";
 import deployed from "../deployed.json" with { type: "json" };
 import { NETWORK } from "../network.ts";
 import { ContractRefusal, contractErrorCode, loadAccount, patiently, practiceKey, read, send, server, type Signer } from "../stellar/client.ts";
@@ -99,6 +99,9 @@ const APPROVAL_LEDGERS = 120_000;
 export const CEILING_MONTHS = 12n;
 
 export async function join(pass: Pass, planId: number, plan: Plan): Promise<number> {
+  // Someone may have closed the window after touching but before the seller's page heard back.
+  const already = await subscriptionOf(pass.address, planId);
+  if (already !== null) return already;
   const payer = await feePayer();
   const { sequence } = await patiently(() => server.getLatestLedger());
   const sent = await asPass<number>(payer, pass, BILLING, "subscribe", [

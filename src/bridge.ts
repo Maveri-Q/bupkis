@@ -25,6 +25,9 @@ export function readAsk(search: string): { ask: Ask; from: string } | null {
   return null;
 }
 
+/** The person closed the sign-in window. A choice, not a fault. */
+export class WindowClosed extends Error {}
+
 /** Opens the sign-in page in its own window and waits for the answer. Call it straight from a click. */
 export function openPass<K extends Ask["kind"]>(passOrigin: string, ask: Ask & { kind: K }): Promise<Extract<Answer, { kind: K }>> {
   const popup = window.open(askUrl(passOrigin, ask, location.origin), "pass", "popup,width=440,height=720");
@@ -40,7 +43,7 @@ export function openPass<K extends Ask["kind"]>(passOrigin: string, ask: Ask & {
     const watch = setInterval(() => {
       if (!popup.closed) return;
       stop();
-      reject(new Error("The sign-in window was closed before it finished."));
+      reject(new WindowClosed("You closed the sign-in window before it finished, so nothing was charged."));
     }, 400);
     addEventListener("message", hear);
   });

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { balanceOf, explain, loadPlan, money, monthClock } from "../billing/billing.ts";
-import { openPass } from "../bridge.ts";
+import { balanceOf, explain, loadPlan, money, monthClock, type Touch } from "../billing/billing.ts";
+import { WindowClosed, openPass } from "../bridge.ts";
 import { NETWORK } from "../network.ts";
 import { PASS_ORIGIN } from "../sites.ts";
 import { ContractRefusal } from "../stellar/client.ts";
-import { MONTH_SECS, PRICE, addMark, charge, chargeWithoutVisit, openShop, savedShop, saveShop, type Mark, type Saved } from "./desk.ts";
+import { MONTH_SECS, PRICE, addMark, charge, fakeVisit, openShop, recordRefused, savedShop, saveShop, type Mark, type Saved } from "./desk.ts";
 
 type Clock = () => { month: number; secondsLeft: number };
 type Note = { id: number; tone: "good" | "refused" | "problem"; words: string; hash?: string };
@@ -39,18 +39,22 @@ export function ShopPage() {
 
   const run = async (label: string, job: () => Promise<void>) => {
     setBusy(label);
-    try { await job(); } catch (e) { say({ tone: "problem", words: explain(e) }); } finally { setBusy(null); }
+    try { await job(); } catch (e) { say({ tone: e instanceof WindowClosed ? "good" : "problem", words: explain(e) }); } finally { setBusy(null); }
   };
-  /** A cheat should end in a refusal. Anything the network did not refuse is reported as it is. */
-  const cheat = (label: string, job: () => Promise<{ hash: string; amount: bigint }>) => run(label, async () => {
-    const month = clock!().month;
+  /** A cheat should end in a refusal. Anything Stellar did not refuse is reported as it is. */
+  const cheat = (label: string, makeTouch: () => Promise<Touch>) => run(label, async () => {
+    const month = clock!().month, { sub, plan: planId, user: customer } = shop!;
+    const failed = (hash: string) => say({ tone: "problem", words: "That charge went through. It should not have.", hash });
+    const touch = await makeTouch();
     try {
-      const r = await job();
-      say({ tone: "problem", words: `That went through and took ${money(r.amount)}. It should not have.`, hash: r.hash });
+      return failed((await charge(sub!, touch)).hash);
     } catch (e) {
       if (!(e instanceof ContractRefusal)) throw e;
       setShop({ ...shop!, marks: addMark(shop!.marks, { month, kind: "refused" }) });
-      say({ tone: "refused", words: `Refused. ${explain(e)} You got nothing.` });
+      setBusy("Stellar says no. Sending it anyway, so the refusal is on record");
+      const record = await recordRefused({ sub: sub!, plan: planId, user: customer! }, touch).catch(() => null);
+      if (record && !record.refused) return failed(record.hash);
+      say({ tone: "refused", words: `Refused. ${explain(e)} You got nothing.`, ...(record ? { hash: record.hash } : {}) });
     }
   });
 
@@ -132,8 +136,8 @@ export function ShopPage() {
               <p className="who">What the seller sees</p>
               {!joined ? <p>No customers yet. Start the free month first.</p> : <>
                 <p>{signedIn ? "Your customer came this month, and it is settled. Try to charge again." : "Your customer has not come this month. You would like the money anyway."}</p>
-                <button disabled={!!busy} onClick={() => cheat("Faking a sign-in and sending the charge", () => chargeWithoutVisit(shop.sub!, shop.plan))}>Charge without a sign-in</button>
-                <button disabled={!!busy || !shop.last} onClick={() => cheat("Sending the old sign-in", () => charge(shop.sub!, shop.last!))}>Reuse their last sign-in</button>
+                <button disabled={!!busy} onClick={() => cheat("Faking a sign-in and sending the charge", () => fakeVisit(shop.sub!, shop.plan))}>Charge without a sign-in</button>
+                <button disabled={!!busy || !shop.last} onClick={() => cheat("Sending the old sign-in", async () => shop.last!)}>Reuse their last sign-in</button>
                 {!shop.last && <p className="hint">They have not signed in yet, so there is nothing to reuse.</p>}
               </>}
               <p className="sum">You have earned <b>{money(PRICE * BigInt(earned))}</b></p>
@@ -163,12 +167,13 @@ function Frame({ children }: { children: React.ReactNode }) {
 
 /** The attendance card: a stamp for each month they came, and an empty box for each they did not. */
 function Card({ month, secondsLeft, joinedMonth, marks }: { month: number; secondsLeft: number; joinedMonth: number | null; marks: Mark[] }) {
+  const base = joinedMonth ?? month; // the month they joined is their month 1
   const first = Math.max(joinedMonth ?? month, month - 6);
   const boxes = Array.from({ length: 8 }, (_, i) => first + i);
   const clock = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, "0")}`;
   return (
     <section className="card" aria-label="Attendance card">
-      <p className="clock">Month {month + 1} ends in <b>{clock}</b>. A month lasts {MONTH_SECS / 60} minutes here.</p>
+      <p className="clock">Month {month - base + 1} ends in <b>{clock}</b>. A month lasts {MONTH_SECS / 60} minutes here.</p>
       <ol>
         {boxes.map((m) => {
           const mark = marks.find((x) => x.month === m);
@@ -176,7 +181,7 @@ function Card({ month, secondsLeft, joinedMonth, marks }: { month: number; secon
           const state = mark?.kind === "paid" || mark?.kind === "free" ? "came" : past || mark ? "away" : "ahead";
           return (
             <li key={m} className={`${state}${m === month ? " now" : ""}`} aria-current={m === month ? "true" : undefined}>
-              <span className="name">Month {m + 1}</span>
+              <span className="name">Month {m - base + 1}</span>
               {state === "came" && <span className="stamp">Came</span>}
               <span className="cost">{mark?.kind === "paid" ? money(PRICE) : mark?.kind === "free" ? "Free" : state === "away" ? (past ? "Away, no charge" : "Charge refused") : ""}</span>
             </li>

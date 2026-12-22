@@ -1,7 +1,7 @@
-import { Address, Asset, Operation, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { Address, Asset, Operation, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deployed from "../deployed.json" with { type: "json" };
 import { NETWORK } from "../network.ts";
-import { ContractRefusal, networkTime, read, send, type Signer } from "../stellar/client.ts";
+import { ContractRefusal, networkTime, patiently, read, recordRefusal, send, server, type Signer } from "../stellar/client.ts";
 
 export const BILLING = deployed.billing;
 export const XLM = 10_000_000n;
@@ -59,6 +59,25 @@ export async function currentVisit(payer: Signer, subId: number, planId: number)
 /** Asks for this month's money. Anyone may send it: the contract checks the visit, not the sender. */
 export const bill = (payer: Signer, subId: number, touch: Touch) =>
   send<bigint>(payer, billing("bill", u32(subId), touchVal(touch)));
+
+/** Puts a refused charge on public record. The reads cover every record `bill` looks at. */
+export const recordRefusedBill = (payer: Signer, subId: number, plan: number, user: string, touch: Touch) =>
+  recordRefusal(payer, billing("bill", u32(subId), touchVal(touch)), [
+    billing("sub", u32(subId)), billing("plan", u32(plan)), billing("visit", u32(subId)), call(user, "owner", []),
+  ]);
+
+/** The subscription a customer already has on a plan, or null. */
+export async function subscriptionOf(user: string, plan: number): Promise<number | null> {
+  const key = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Joined"), address(user), u32(plan)]);
+  try {
+    const entry = await patiently(() => server.getContractData(BILLING, key));
+    const id = scValToNative((entry.val as unknown as { contractData: { val: xdr.ScVal } }).contractData.val) as number;
+    return (await loadSub(id)).active ? id : null;
+  } catch (e) {
+    if ((e as { code?: number } | null)?.code === 404) return null;
+    throw e;
+  }
+}
 
 /** Which month a plan is in, by the network's clock, and how long is left of it. */
 export async function monthClock(plan: Plan) {

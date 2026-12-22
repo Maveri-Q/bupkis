@@ -1,5 +1,5 @@
-import { XLM, bill, createPlan, currentVisit, type Touch } from "../billing/billing.ts";
-import { practiceKey } from "../stellar/client.ts";
+import { ERR, XLM, bill, createPlan, currentVisit, recordRefusedBill, type Touch } from "../billing/billing.ts";
+import { ContractRefusal, practiceKey } from "../stellar/client.ts";
 import { PASS_ORIGIN } from "../sites.ts";
 import { fakeSignIn } from "./cheat.ts";
 
@@ -18,10 +18,21 @@ export async function charge(sub: number, touch: Touch) {
   return { hash, amount: BigInt(value) };
 }
 
-/** Tries to take the money with no sign-in at all, by faking one. */
-export async function chargeWithoutVisit(sub: number, plan: number) {
-  return charge(sub, await fakeSignIn(await currentVisit(await seller(), sub, plan), PASS_ORIGIN));
+/** A sign-in for this month that the customer never made. */
+export async function fakeVisit(sub: number, plan: number): Promise<Touch> {
+  let visit: Uint8Array = new Uint8Array(32);
+  try {
+    visit = await currentVisit(await seller(), sub, plan);
+  } catch (e) {
+    // After cancelling there is no visit left to copy. The seller can still send a charge.
+    if (!(e instanceof ContractRefusal && e.code === ERR.Cancelled)) throw e;
+  }
+  return fakeSignIn(visit, PASS_ORIGIN);
 }
+
+/** Sends a charge Stellar has said it will refuse, so anyone can look the refusal up. */
+export const recordRefused = async (shop: { sub: number; plan: number; user: string }, touch: Touch) =>
+  recordRefusedBill(await seller(), shop.sub, shop.plan, shop.user, touch);
 
 export type Mark = { month: number; kind: "paid" | "free"; hash: string } | { month: number; kind: "refused" };
 export interface Saved { plan: number; joinedMonth: number; sub: number | null; user: string | null; cancelled: boolean; last: Touch | null; marks: Mark[] }

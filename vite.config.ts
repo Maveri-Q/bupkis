@@ -19,7 +19,7 @@ const contentPolicy: Plugin = {
   }],
 };
 
-const port = 5200;
+const port = Number(process.env.PORT ?? 5200);
 export default defineConfig({
   plugins: [contentPolicy],
   build: { sourcemap: false, rolldownOptions: { input: ["index.html", "pass/index.html"] } },

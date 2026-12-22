@@ -5,6 +5,7 @@ import { defineConfig } from "@playwright/test";
  * Or use one you have: BROWSER_CHANNEL=msedge or BROWSER_CHANNEL=chrome.
  */
 const channel = process.env.BROWSER_CHANNEL;
+const PORT = 5210; // apart from the dev server, so both can run
 
 export default defineConfig({
   testDir: "tests/browser",
@@ -13,6 +14,11 @@ export default defineConfig({
   timeout: 540_000,
   expect: { timeout: 90_000 },
   reporter: "list",
-  use: { baseURL: "http://localhost:5200", screenshot: "only-on-failure", ...(channel ? { channel } : {}) },
-  webServer: { command: "npm run build && npx vite preview", url: "http://localhost:5200", reuseExistingServer: false },
+  use: { baseURL: `http://localhost:${PORT}`, screenshot: "only-on-failure", ...(channel ? { channel } : {}) },
+  webServer: {
+    command: "npx vite build --outDir test-results/site && npx vite preview --outDir test-results/site",
+    url: `http://localhost:${PORT}`,
+    env: { PORT: String(PORT), VITE_PASS_ORIGIN: `http://pass.localhost:${PORT}` },
+    reuseExistingServer: false,
+  },
 });
