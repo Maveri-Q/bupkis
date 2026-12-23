@@ -21,7 +21,7 @@ const contentPolicy: Plugin = {
 
 const port = Number(process.env.PORT ?? 5200);
 /** Both pages, or just one: the two websites are built apart. See scripts/build-sites.mjs. */
-const PAGES: Record<string, string[]> = { app: ["index.html"], pass: ["pass/index.html"] };
+const PAGES: Record<string, string[]> = { app: ["index.html", "judge/index.html"], pass: ["pass/index.html"] };
 export default defineConfig(({ mode }) => ({
   plugins: [contentPolicy],
   build: { sourcemap: false, rolldownOptions: { input: PAGES[mode] ?? Object.values(PAGES).flat() } },

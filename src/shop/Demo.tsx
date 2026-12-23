@@ -12,18 +12,13 @@ import { ContractRefusal, TransactionFailed } from "../stellar/client.ts";
 import { MonthEnded } from "../company/charge.ts";
 import { MONTH_SECS, PRICE, addMark, charge, fakeVisit, recordRefused, settle, type Mark, type Saved } from "./desk.ts";
 import { APP } from "./example.ts";
+import { receipt } from "./slip.ts";
 import { TopBar } from "./TopBar.tsx";
 
 type Clock = () => { month: number; secondsLeft: number };
 interface Note { id: number; tone: "good" | "refused" | "problem"; words: string; hash?: string }
 
 const NOTHING = money(0n), SETTLING = "Settling this month";
-const short = (hash: string) => `${hash.slice(0, 6)}…${hash.slice(-6)}`;
-const receipt = (when: string, fingerprint: string, result: string, amount: string, line: string, hash?: string): Receipt => ({
-  kind: "month", app: APP, when, signed: fingerprint === "Found", amount, line,
-  rows: [["Monthly plan", money(PRICE)], ["Your fingerprint", fingerprint], ["Charge", result]],
-  words: hash ? ["On Stellar as", short(hash)] : ["No fingerprint,", "no charge."],
-});
 const WELCOME = receipt("New", "None", "None yet", NOTHING, "Nothing to pay until you show up.");
 
 function receiptFor(mark: Mark, when: string): Receipt {

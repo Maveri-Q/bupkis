@@ -2,11 +2,11 @@ import { useState, type ReactNode } from "react";
 import { Logo } from "../brand/Logo.tsx";
 import { sound } from "../machine/sound.ts";
 
-export function TopBar({ children }: { children: ReactNode }) {
+export function TopBar({ children, home = "#top" }: { children: ReactNode; home?: string }) {
   const [on, setOn] = useState(sound.on);
   return (
     <header className="top">
-      <a className="home" href="#top" aria-label="Bupkis, back to the top"><Logo /></a>
+      <a className="home" href={home} aria-label={home === "#top" ? "Bupkis, back to the top" : "Bupkis, opening page"}><Logo /></a>
       <nav>
         {children}
         <button type="button" className="sound" aria-label="Sound" aria-pressed={on} onClick={() => { sound.on = !on; setOn(!on); }}>

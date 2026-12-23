@@ -3,7 +3,8 @@ import { Logo } from "../brand/Logo.tsx";
 import { FINGERPRINT } from "../brand/fingerprint.ts";
 import { TOKEN, balanceOf, explain, loadPlan, loadSub, money, monthClock, type Plan, type Sub } from "../billing/billing.ts";
 import { answer, readAsk, type Answer } from "../bridge.ts";
-import { CEILING_MONTHS, cancel, createPass, feePayer, findPass, join, savedPass, showUp, type Pass } from "./account.ts";
+import { cancel, createPass, feePayer, findPass, join, savedPass, showUp, type Pass } from "./account.ts";
+import { CEILING_MONTHS } from "./open.ts";
 
 const request = readAsk(location.search);
 const framed = window.top !== window.self;

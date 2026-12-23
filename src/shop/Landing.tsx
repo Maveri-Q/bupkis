@@ -125,6 +125,7 @@ export function Landing({ onStart, footer }: { onStart: () => void; footer: Reac
       <TopBar>
         <a href="#year">Your year</a>
         <a href="#business">For businesses</a>
+        <a href="/judge/">For judges</a>
         <button type="button" className="dark go" onClick={onStart}>Try it for real</button>
       </TopBar>
       <main className="scene" id="top">

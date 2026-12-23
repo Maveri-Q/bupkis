@@ -52,6 +52,6 @@ function Opening({ problem, onRetry, onBack }: { problem: string | null; onRetry
 
 const Footer = () => (
   <footer>
-    Stellar test network only, with pretend money. Not audited. <a href={`${PASS_ORIGIN}/pass/`} target="_blank" rel="noreferrer">Open your pass</a>
+    Stellar test network only, with pretend money. Not audited. <a href={`${PASS_ORIGIN}/pass/`} target="_blank" rel="noreferrer">Open your pass</a> <a href="/judge/">For judges</a>
   </footer>
 );

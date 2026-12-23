@@ -4,9 +4,12 @@ import { DOLLAR, ERR, explain, money, monthAt } from "../../src/billing/billing.
 import { askUrl, readAsk } from "../../src/bridge.ts";
 import { openPlan } from "../../src/company/server.ts";
 import { packVisit, unpackVisit } from "../../src/company/visit.ts";
-import { futureAddress } from "../../src/pass/account.ts";
+import { futureAddress } from "../../src/pass/open.ts";
 import { rawSignature, visitChallenge } from "../../src/pass/passkey.ts";
-import { fakeSignIn } from "../../src/shop/cheat.ts";
+import { fakeSignIn, handMade, newKey } from "../../src/shop/cheat.ts";
+import { forge, type Choices } from "../../src/judge/forge.ts";
+import { reasonOf, why } from "../../src/judge/charging.ts";
+import { judge } from "../../src/judge/story.ts";
 import { addMark, type Mark } from "../../src/shop/desk.ts";
 import { EXAMPLE_YEAR, MONTHS, paidMonths, toggleMonth, yearCost } from "../../src/shop/year.ts";
 import { Paper } from "../../src/machine/paper.ts";
@@ -91,6 +94,40 @@ it("the company's fake is right in everything but the key", async () => {
   expect(t.authData.length).toBe(37);
   expect(JSON.parse(new TextDecoder().decode(t.clientData))).toMatchObject({ type: "webauthn.get", origin: "https://pass.example", crossOrigin: false });
   expect(t.signature.length).toBe(64);
+});
+
+describe("the fakes a judge can build", () => {
+  const read = (b: Uint8Array) => JSON.parse(new TextDecoder().decode(b)) as { challenge: string; origin: string };
+  const now = new Uint8Array(32).fill(1), paid = new Uint8Array(32).fill(2);
+  const adaPage = "https://pass.example", appPage = "https://app.example";
+  const old = async () => ({ challenge: paid, touch: await handMade({ challenge: paid, origin: adaPage, touched: true }, (await newKey()).privateKey) });
+  const all: Choices = { signature: "copied", month: "paid", page: "ada", touched: "yes" };
+
+  it("copying everything gives her real old sign-in, byte for byte", async () => {
+    const o = await old();
+    expect(await forge(all, { now, old: o, adaPage, appPage })).toEqual(o.touch);
+  });
+  it("each choice changes what it says it changes", async () => {
+    const m = { now, old: await old(), adaPage, appPage };
+    const base = await forge(all, m);
+    expect(read((await forge({ ...all, page: "app" }, m)).clientData).origin).toBe(appPage);
+    expect(read((await forge({ ...all, month: "now" }, m)).clientData).challenge).not.toBe(read(base.clientData).challenge);
+    expect((await forge({ ...all, touched: "no" }, m)).authData[32]).toBe(0);
+    expect((await forge({ ...all, signature: "own" }, m)).signature).not.toEqual(base.signature);
+  });
+  it("tells a wrong signature from the contracts' own refusals", () => {
+    expect(reasonOf(new ContractRefusal("HostError: Error(Crypto, InvalidInput)", null))).toBe("key");
+    expect(reasonOf(new ContractRefusal("HostError: Error(Contract, #12)", 12))).toBe(12);
+    expect(reasonOf(new ContractRefusal("HostError: Error(Budget, ExceededLimit)", null))).toBeNull();
+    expect(why(null)).toBe("The contract said no.");
+  });
+  it("passes only a refusal for the right reason that Stellar has recorded", () => {
+    expect(judge({ taken: false, reason: 12, hash: "a" }, 12).ok).toBe(true);
+    expect(judge({ taken: false, reason: 11, hash: "a" }, 12).ok).toBe(false);
+    expect(judge({ taken: false, reason: null, hash: "a" }, 12).ok).toBe(false);
+    expect(judge({ taken: false, reason: 12, hash: undefined }, 12).ok).toBe(false);
+    expect(judge({ taken: true, hash: "a" }, 12).ok).toBe(false);
+  });
 });
 
 it("a pass address is known before the account exists", () => {

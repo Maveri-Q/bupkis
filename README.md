@@ -39,7 +39,12 @@ at all without the customer's own sign-in from that month, and anyone can check 
 
 ## Try it
 
-**Live demo: https://bupkis.vercel.app** (testnet, pretend money). To run it yourself:
+**Judging this? Open https://bupkis.vercel.app/judge/ and press one button.** No fingerprint, wallet or install.
+In about two minutes it plays a customer, Ada, and an app that cheats: nine checks, all on testnet, each refusal
+with a link to its record on Stellar. Then you play the cheating app and try to steal the $9.
+Ada's key is made in that page, so that you need no fingerprint. A real customer's never leaves their device.
+
+**The demo with your own fingerprint: https://bupkis.vercel.app** (testnet, pretend money). To run it yourself:
 
 ```sh
 npm install
@@ -70,7 +75,7 @@ npm run example
 ```sh
 npm test                          # page logic, and sending on a bad network
 npm run test:browser              # a real browser on testnet: the whole story, a late payment, three people at once,
-                                  # and the example company; about 7 minutes
+                                  # the example company, and the judge page with every fake it offers; about 10 minutes
 npm run attack                    # a dishonest company against the contracts on testnet, about 10 minutes
 cargo test                        # contract tests
 python scripts/planted_bugs.py    # breaks the contracts on purpose; the tests must notice
@@ -83,10 +88,12 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 ## Where things are
 
 - `src/pass`: the sign-in page. `src/shop`: the opening page and the demo. `src/bridge.ts`: how the two talk.
+- `src/judge`: the judge page. It uses the same billing and account code as the demo.
 - `src/billing`, `src/stellar`: calls to the contracts. `src/company`: the package, built from this same code.
 - `scripts/build-sites.mjs`: builds the two websites. They need two addresses, so that the app can never ask for
   your passkey itself.
 - `scripts/testnet-attacks.mjs`: the dishonest company. `scripts/deploy.mjs`: puts the contracts on testnet.
+  `scripts/keep-alive.mjs`: stops testnet from putting them to sleep.
 - `src/machine`: the receipt printer, drawn with WebGL2 and no library. Without a graphics chip it becomes a flat picture.
 - `src/brand/font`: Instrument Sans, under the SIL Open Font License.
 

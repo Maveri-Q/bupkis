@@ -241,10 +241,12 @@ async function sendOnce<T>(signer: Signer, op: xdr.Operation): Promise<Sent<T>> 
  */
 export async function recordRefusal(signer: Signer, op: xdr.Operation, reads: xdr.Operation[]) {
   const keys = new Map<string, xdr.LedgerKey>();
-  for (const r of reads) {
+  const looked = await Promise.all(reads.map((r) => {
     const tx = new TransactionBuilder(new Account(NOBODY, "0"), { fee: BASE_FEE, networkPassphrase: NETWORK.passphrase })
       .addOperation(r).setTimeout(60).build();
-    const sim = await patiently(() => server.simulateTransaction(tx));
+    return patiently(() => server.simulateTransaction(tx));
+  }));
+  for (const sim of looked) {
     if (rpc.Api.isSimulationError(sim)) continue; // for example, a cancelled plan has no visit to read
     const { readOnly, readWrite } = sim.transactionData.build().resources.footprint;
     for (const k of [...readOnly, ...readWrite]) keys.set(k.toXdr("base64"), k);

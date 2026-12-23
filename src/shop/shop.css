@@ -29,7 +29,7 @@ nav .sound { padding: .55rem; }
 .pad:disabled { cursor: default; }
 .pad svg { display: none; }
 .story { grid-area: 1 / 1; position: relative; z-index: 2; padding-left: var(--gutter); pointer-events: none; }
-.story :is(button, a, summary, h1, h2, p) { pointer-events: auto; }
+.story :is(button, a, summary, h1, h2, p, label, legend, dl) { pointer-events: auto; }
 
 /* Without a graphics chip */
 .flat canvas:not(.flat-paper canvas) { display: none; }
@@ -106,11 +106,36 @@ progress::-moz-progress-bar { background: var(--ink); }
 .refused .dot { background: none; border: 1.5px dashed #11121466; }
 [aria-current] .dot { box-shadow: 0 0 0 2px var(--ink); }
 
+/* The judge page */
+.checks { width: 100%; max-width: 37rem; }
+.checks li { display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); gap: 0 .85rem; padding: .7rem 0; border-top: 1px solid var(--edge); }
+.checks h2 { font-size: 1.0625rem; font-weight: 550; line-height: 1.35; letter-spacing: -.015em; }
+.checks p { grid-column: 2; font-size: .9375rem; color: var(--soft); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.checks svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: #1112143d; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.checks .running svg { stroke: var(--ink); animation: turn 1s linear infinite; }
+.checks .passed svg { stroke: #fff; } .checks .passed circle { fill: var(--ink); stroke: var(--ink); }
+.checks .failed svg { stroke: var(--ink); }
+.checks .waiting h2 { color: var(--soft); }
+@keyframes turn { to { rotate: 360deg; } }
+.steal { display: flex; flex-direction: column; align-items: flex-start; gap: 1rem; width: 100%; max-width: 37rem; margin-top: 4rem; padding-bottom: 2rem; }
+.steal > h2 { font-size: clamp(2.25rem, 3.6vw, 3.75rem); }
+.steal .lead { min-height: 0; }
+.steal fieldset { width: 100%; margin: 0; padding: 0; border: 0; }
+.steal legend { padding: 0 0 .5rem; font-weight: 550; }
+.picks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .3rem; padding: .3rem; border-radius: 1.35rem; background: #1112140d; }
+.picks label { position: relative; display: grid; place-items: center; min-height: 3rem; padding: .5rem .75rem; border-radius: 1.1rem; text-align: center; font-size: .9688rem; line-height: 1.25; color: var(--soft); cursor: pointer; }
+.picks label:has(:checked) { color: var(--ink); font-weight: 550; background: linear-gradient(#fff, #f8f8f9); box-shadow: 0 0 0 1px #1112140d, 0 .6rem 1rem -.6rem #11121440; }
+.picks label:has(:focus-visible) { outline: 2.5px solid var(--blue); outline-offset: 2px; }
+.picks input { position: absolute; opacity: 0; inset: 0; cursor: inherit; }
+.steal dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .35rem 1.25rem; margin: .75rem 0 0; font-size: .9375rem; }
+.steal dt { color: var(--soft); } .steal dd { margin: 0; overflow-wrap: anywhere; }
+.steal summary { cursor: pointer; width: fit-content; }
+
 @media (max-width: 55.99rem) { /* the same width as PHONE in machine.ts */
   h2 { font-size: 9.1vw; }
   .lead { font-size: 1.0625rem; line-height: 1.38; }
   .top { padding-block: .85rem; }
-  nav a { display: none; }
+  nav a:not(.keep) { display: none; }
   .scene { display: block; }
   .stage { height: 54svh; }
   .story { padding-inline: var(--gutter); }
