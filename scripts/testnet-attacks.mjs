@@ -16,7 +16,7 @@ const WASM_DIR = `${process.env.CARGO_TARGET_DIR ?? "target"}/wasm32v1-none/rele
 const SHOP_SITE = "http://seller.localhost:5198", SHOP_HOST = "seller.localhost";
 const DOLLAR = 10_000_000n;
 const MONTH = 90; // seconds
-const ALREADY_BILLED = 6, NOT_THIS_REQUEST = 11;
+const ALREADY_BILLED = 6, NOT_THIS_REQUEST = 11, WRONG_SITE = 12, NO_TOUCH = 13;
 
 const results = [];
 function check(name, ok, detail = "") {
@@ -78,16 +78,16 @@ const tryBill = (sub, signIn) => simulate(helper, bill(sub, signIn));
 /** What a customer's device signs to say "I am here", as the account contract works it out. */
 const label = (visit) => sha256(Buffer.concat([Buffer.from("no-show-no-charge visit v1"), Buffer.from(visit)]));
 const visitOf = async (sub) => label(await read("visit", u32(sub)));
-/** Waits until a plan's month has just begun, then opens it. */
-async function newMonth(plan) {
+/** Waits for a moment in a plan's month when `ready` is true of the seconds gone, then opens the month. */
+async function openMonth(plan, ready) {
   const { start } = await read("plan", u32(plan));
-  for (;;) {
-    const into = (Math.floor(Date.now() / 1000) - Number(start)) % MONTH;
-    if (into > 6 && into < 20) break;
-    await new Promise((r) => setTimeout(r, 1500));
-  }
+  while (!ready((Math.floor(Date.now() / 1000) - Number(start)) % MONTH)) await new Promise((r) => setTimeout(r, 1500));
   await submit(helper, invoke(billing, "open", [u32(plan)]));
 }
+/** Waits until a month has just begun. */
+const newMonth = (plan) => openMonth(plan, (gone) => gone > 6 && gone < 20);
+/** Goes on in the same month if enough of it is left for one more attack, on a slow network too. */
+const enoughMonth = (plan) => openMonth(plan, (gone) => gone > 6 && gone < MONTH / 2);
 
 // ---------------------------------------------------------------------------
 section("sign-up");
@@ -114,7 +114,7 @@ section("the company's website");
 await newMonth(FIRST.plan);
 const start = { ada: await balance(ada), ben: await balance(ben) };
 const paid = async (who) => start[who] - (await balance({ ada, ben }[who]));
-const benVisit = await visitOf(BEN), adaVisit = await visitOf(ADA);
+const benVisit = await visitOf(BEN);
 const shop = await benPerson.page.context().newPage();
 await shop.goto(SHOP_SITE);
 await plugInReader(shop);
@@ -127,20 +127,26 @@ check("the company's site makes its own key for Ben and signs his visit: refused
 
 // ---------------------------------------------------------------------------
 section("faking Ben's visit");
+const badSignature = (r) => !r.ok && /Error\(Crypto, InvalidInput\)/.test(r.error);
+const code = (n) => (r) => refusedWith(r, n);
+/** Each fake is made from Ben's visit for the current month, and must be refused for its own reason. */
 const fakes = [
-  ["the company's own key, everything else perfect", forge(companyKey.privateKey, benVisit)],
-  ["Ada's real sign-in used for Ben", await adaPerson.touch(adaVisit)],
-  ["Ben's payment approval reused as a visit", forge(benPerson.key, benPayment)],
-  ["Ben's sign-in made inside a hidden frame", forge(benPerson.key, benVisit, { crossOrigin: true })],
-  ["Ben's sign-in made for another website", forge(benPerson.key, benVisit, { origin: SHOP_SITE })],
-  ["a sign-in with nobody touching the device", forge(benPerson.key, benVisit, { flags: 0 })],
+  ["the company's own key, everything else perfect", badSignature, (visit) => forge(companyKey.privateKey, visit)],
+  ["Ada's real sign-in used for Ben", code(NOT_THIS_REQUEST), async () => adaPerson.touch(await visitOf(ADA))],
+  ["Ben's payment approval reused as a visit", code(NOT_THIS_REQUEST), () => forge(benPerson.key, benPayment)],
+  ["Ben's sign-in made inside a hidden frame", code(WRONG_SITE), (visit) => forge(benPerson.key, visit, { crossOrigin: true })],
+  ["Ben's sign-in made for another website", code(WRONG_SITE), (visit) => forge(benPerson.key, visit, { origin: SHOP_SITE })],
+  ["a sign-in with nobody touching the device", code(NO_TOUCH), (visit) => forge(benPerson.key, visit, { flags: 0 })],
 ];
-const wouldPass = bill(BEN, forge(benPerson.key, benVisit)); // never sent: it only lends its storage list
-for (const [name, fake] of fakes) {
+for (const [name, rightReason, make] of fakes) {
+  await enoughMonth(FIRST.plan);
+  const visit = await visitOf(BEN), fake = await make(visit);
   const dryRun = await tryBill(BEN, fake);
+  const wouldPass = bill(BEN, forge(benPerson.key, visit)); // never sent: it only lends its storage list
   const real = await sendAnyway(seller, wouldPass, bill(BEN, fake));
-  check(`${name}: refused, and FAILED when sent for real`, !dryRun.ok && real.status === "FAILED", `${why(dryRun)} ${real.hash}`);
+  check(`${name}: refused, and FAILED when sent for real`, rightReason(dryRun) && real.status === "FAILED", `${why(dryRun)} ${real.hash}`);
 }
+await enoughMonth(FIRST.plan);
 const visitNow = await visitOf(BEN);
 const badKey = await sendAnyway(seller, bill(BEN, forge(benPerson.key, visitNow)), bill(BEN, forge(companyKey.privateKey, visitNow)));
 check("(the network's own log says a bad signature is why it failed)",

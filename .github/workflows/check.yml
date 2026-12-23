@@ -23,4 +23,4 @@ jobs:
       - uses: actions/checkout@v4
       - run: cargo test --locked
       - run: cargo fmt --all --check
-# The browser tests are run by hand: they need the live test network and take about five minutes.
+# The browser tests are run by hand: they need the live test network and take about seven minutes.
