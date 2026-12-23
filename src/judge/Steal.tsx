@@ -25,7 +25,7 @@ export function Steal({ target, machine }: { target: Leftover | null; machine: M
   const [choices, setChoices] = useState(BEST_FAKE);
   const [busy, setBusy] = useState(false);
   const [tries, setTries] = useState(0);
-  const [answer, setAnswer] = useState<{ words: string; hash?: string | undefined } | null>(null);
+  const [answer, setAnswer] = useState<{ words: string; record?: "coming" | "missing"; hash?: string | undefined } | null>(null);
   const [left, setLeft] = useState<bigint | null>(null);
   useEffect(() => {
     setTries(0);
@@ -41,16 +41,18 @@ export function Steal({ target, machine }: { target: Leftover | null; machine: M
     machine?.show("You ask for", `${money(PRICE)}?`);
     try {
       const touch: Touch = await forge(choices, { now: await thisMonth(target), old: target.old, adaPage: PASS_ORIGIN, appPage: location.origin });
-      const got = await tryCharge(target, touch);
-      setTries((n) => n + 1);
+      const got = await tryCharge(target, touch, (reason) => {
+        setTries((n) => n + 1);
+        setAnswer({ words: `Refused. ${why(reason)} You got nothing.`, record: "coming" });
+        sound.refused();
+        machine?.show("You took", money(0n));
+      });
       setLeft(await balanceOf(target.user));
       if (got.taken) {
         setAnswer({ words: `It worked. You took ${money(PRICE)}, and you have found a hole in Bupkis.`, hash: got.hash });
         return machine?.show("You took", money(PRICE));
       }
-      setAnswer({ words: `Refused. ${why(got.reason)} You got nothing.`, hash: got.hash });
-      sound.refused();
-      machine?.show("You took", money(0n));
+      setAnswer({ words: `Refused. ${why(got.reason)} You got nothing.`, hash: got.hash, ...(got.hash ? {} : { record: "missing" as const }) });
       machine?.print(receipt("Your try", "Faked", "Refused", money(0n), "No fingerprint, no charge.", got.hash, "Ada’s"));
     } catch (e) {
       setAnswer({ words: explain(e) });
@@ -81,8 +83,10 @@ export function Steal({ target, machine }: { target: Leftover | null; machine: M
       ))}
       <button type="button" className="dark" disabled={!target || busy} onClick={attack}>Take {money(PRICE)} from Ada</button>
       <div className="notes" aria-live="polite">
-        {busy && <p className="busy">Sending your charge to Stellar…</p>}
+        {busy && !answer && <p className="busy">Asking Stellar for the money…</p>}
         {answer && <p>{answer.words}<Link hash={answer.hash} /></p>}
+        {answer?.record === "coming" && <p className="busy">Putting the refusal on public record…</p>}
+        {answer?.record === "missing" && <p className="busy">Stellar was too slow to record this one. Try again for a link.</p>}
       </div>
       {target && left !== null && <p className="hint">Ada still has {money(left)}. Your tries so far: {tries}.</p>}
       {target && (

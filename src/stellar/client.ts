@@ -81,6 +81,7 @@ export async function submit(signed: Transaction): Promise<{ hash: string; done:
   // An ERROR after a lost answer can mean the first try got in, so it is looked up before giving up.
   const looks = sent.status === "ERROR" ? 3 : 40;
   for (let i = 0; i < looks; i++) {
+    if (i > 0 && i % 10 === 0) await server.sendTransaction(signed).catch(() => null); // it may have been dropped on the way
     const done = await patiently(() => server.getTransaction(sent.hash));
     if (done.status !== "NOT_FOUND") return { hash: sent.hash, done };
     await sleep(1000);

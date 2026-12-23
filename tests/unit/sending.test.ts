@@ -40,6 +40,12 @@ describe("sending on a bad network", () => {
     answers("getTransaction", "SUCCESS");
     expect(await run()).toMatchObject({ done: { status: "SUCCESS" } });
   });
+  it("sends the same transaction again when it was dropped on the way", async () => {
+    const send = answers("sendTransaction", "PENDING");
+    vi.spyOn(server, "getTransaction").mockImplementation((async () => ({ status: send.mock.calls.length > 1 ? "SUCCESS" : "NOT_FOUND" })) as never);
+    expect(await run()).toMatchObject({ hash: "h", done: { status: "SUCCESS" } });
+    expect(send.mock.calls).toEqual([[tx], [tx]]);
+  });
   it("says so when nothing was sent, and never claims to know when it does not", async () => {
     answers("sendTransaction", "TRY_AGAIN_LATER");
     expect(await run()).toMatchObject({ message: expect.stringContaining("nothing was sent") as string });

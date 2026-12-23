@@ -24,12 +24,16 @@ export const thisMonth = async (t: Target) => visitChallenge(await currentVisit(
 
 export type Outcome = { taken: true; hash: string } | { taken: false; reason: Reason | null; hash: string | undefined };
 
-/** Asks for the money. If the dry run is refused, the charge is still sent, so the refusal is on Stellar for anyone to see. */
-export async function tryCharge(t: Target, touch: Touch): Promise<Outcome> {
+/**
+ * Asks for the money. If the dry run is refused, the charge is still sent, so the refusal is on Stellar for anyone
+ * to see. That takes a few seconds more, so `onRefused` hears the answer first.
+ */
+export async function tryCharge(t: Target, touch: Touch, onRefused?: (reason: Reason | null) => void): Promise<Outcome> {
   try {
     return { taken: true, hash: (await charge(t.company, t.sub, t.plan, touch)).hash };
   } catch (e) {
     if (!(e instanceof ContractRefusal)) throw e;
+    onRefused?.(reasonOf(e));
     const record = await recordRefusedBill(t.company, t.sub, t.plan, t.user, touch).catch(() => null);
     if (record && !record.refused) return { taken: true, hash: record.hash };
     return { taken: false, reason: reasonOf(e), hash: record?.hash };
