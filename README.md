@@ -75,7 +75,7 @@ npm run example
 ```sh
 npm test                          # page logic, and sending on a bad network
 npm run test:browser              # a real browser on testnet: the whole story, a late payment, three people at once,
-                                  # the example company, and the judge page with every fake it offers; about 10 minutes
+                                  # the example company, and the judge page with every fake it offers; about 12 minutes
 npm run attack                    # a dishonest company against the contracts on testnet, about 10 minutes
 cargo test                        # contract tests
 python scripts/planted_bugs.py    # breaks the contracts on purpose; the tests must notice
