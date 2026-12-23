@@ -12,12 +12,14 @@ Everything here is on Stellar testnet with pretend money. **It is not audited.**
 - If a month ends while a payment is on its way, nothing is taken and the customer has to sign in again.
   In the demo, where a month is two minutes, you may see this.
 
-## What a customer needs
+## What people need
 
-- Digital dollars on Stellar. The demo hands out pretend ones; we have not built a way to add real money.
-- Their passkey. If they lose it, there is no recovery. A passkey synced to another device can find its account again
+- The customer needs digital dollars on Stellar. The demo hands out pretend ones; we have not built a way to add real money.
+- A company paid in USDC to an ordinary Stellar account must first say, once, that the account accepts USDC (a trustline).
+  The customer does not. `scripts/usdc.mjs` shows it.
+- The customer needs their passkey. If they lose it, there is no recovery. A passkey synced to another device can find its account again
   with "I already have one", but we have not tested that on two real devices.
-- To renew now and then. Spending approvals on Stellar always run out (`renew`).
+- The customer has to renew now and then. Spending approvals on Stellar always run out (`renew`).
 
 ## The network
 

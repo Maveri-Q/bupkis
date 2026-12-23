@@ -19,6 +19,7 @@ Each claim points to a test you can run, the code that does it, and a public rec
 | An agreed price never goes up | `a_price_rise_never_reaches_existing_customers` | `set_price` | |
 | A plan can never take more than the customer's limit | `the_ceiling_is_the_most_a_plan_can_take` | `bill` | |
 | Cancelling takes one step, and the company cannot stop or do it | `cancelling_stops_everything_even_a_fresh_visit`, `only_the_right_person_can_act` | `cancel` | [cancelled](https://stellar.expert/explorer/testnet/tx/e19a73d9842188785aa3032f142c3a6394c1310d0e4366d5cd8bbf8226a4780a) |
+| It works with Circle's USDC, not only our pretend dollars | [`usdc.mjs`](../scripts/usdc.mjs) | `create_plan` takes any token | [paid](https://stellar.expert/explorer/testnet/tx/f2fa273e55431f55d8e5e51d106fe9d33debf0dbc4183a571a565fadfe25cb89), [fake, refused](https://stellar.expert/explorer/testnet/tx/74415695b4b0d52be1d09253b7abcc476f42e579e0cd1c16a9bcc37a15b29b19), [second try, refused](https://stellar.expert/explorer/testnet/tx/58f5b0f4cdaa3560d773de22f5bb3aa1cbe1845524a05241fda7316d2e57689f) |
 | Coming back is not charged twice for one month | `coming_back_is_not_charged_twice_for_one_month` | `subscribe` | |
 | The app's page cannot ask for the passkey | [`testnet-attacks.mjs`](../scripts/testnet-attacks.mjs) | [`build-sites.mjs`](../scripts/build-sites.mjs) | the browser refuses, so nothing is sent |
 

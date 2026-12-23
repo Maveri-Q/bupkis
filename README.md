@@ -120,6 +120,7 @@ cannot ask for it.
 | Passkey sign-in in the demo | **Real**: your own device and fingerprint |
 | Ada on the judge page | **Pretend person**, real contracts. Her key is made in the page |
 | The dollars | **Pretend**: [`contracts/test-dollar`](contracts/test-dollar/src/lib.rs), which anyone can mint. A plan can name any Stellar token instead |
+| Circle's USDC | **Works with the same contract**, in Circle's own test USDC: [a fake sign-in refused](https://stellar.expert/explorer/testnet/tx/74415695b4b0d52be1d09253b7abcc476f42e579e0cd1c16a9bcc37a15b29b19), [$9 paid](https://stellar.expert/explorer/testnet/tx/f2fa273e55431f55d8e5e51d106fe9d33debf0dbc4183a571a565fadfe25cb89). Run it with `npm run usdc`. The demo keeps pretend dollars, because anyone can have those at once |
 | Pilora, the Pilates app | **Made up** |
 | A month | **Two minutes** in the demo, 75 seconds on the judge page. The contract allows anything from a minute to a year |
 | Customers | **None yet** |
@@ -162,6 +163,7 @@ npm run example                   # the example company, in another window: http
 ```sh
 npm test                          # 52 tests: page logic, and sending on a bad network
 cargo test                        # 38 contract tests
+npm run usdc                      # the same contract charging in Circle's test USDC, about 90 seconds
 npm run test:browser              # 7 tests in a real browser on testnet, about 12 minutes
 npm run attack                    # 28 checks of a dishonest company on testnet, about 10 minutes
 python scripts/planted_bugs.py    # breaks the contracts in 25 ways; the tests must notice each one
