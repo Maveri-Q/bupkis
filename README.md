@@ -100,9 +100,9 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 - A customer needs digital dollars on Stellar first. The demo hands out pretend ones; we have not built a way
   to add real money.
 - One sign-in counts as using the app that month, however short it was.
-- Testnet storage is expensive at the moment: subscribing cost about 16 XLM there and charging a
-  month 0.3 XLM or less. A dry run on the main network priced a 30-day spending approval at
-  0.008 XLM, against 24 on testnet. We have not priced the other calls there.
+- Network fees on testnet were small when last measured (23 December 2026): about 0.01 XLM to join and under
+  0.004 XLM to charge a month. Testnet prices move a lot: the day before, joining cost about 16 XLM with a
+  different test token. We have not priced every call on the main network.
 - Records of customers who stay away go to sleep after about a week and wake on the next call.
   That is tested in the local simulator, not yet by waiting a week on testnet.
 - If someone loses their passkey, there is no recovery. A passkey synced to another device can find
