@@ -1,5 +1,5 @@
-import { ERR, XLM, bill, createPlan, currentVisit, recordRefusedBill, type Touch } from "../billing/billing.ts";
-import { ContractRefusal, practiceKey } from "../stellar/client.ts";
+import { ERR, XLM, bill, createPlan, currentVisit, loadPlan, monthClock, recordRefusedBill, type Touch } from "../billing/billing.ts";
+import { ContractRefusal, TransactionFailed, practiceKey } from "../stellar/client.ts";
 import { PASS_ORIGIN } from "../sites.ts";
 import { fakeSignIn } from "./cheat.ts";
 
@@ -8,7 +8,7 @@ export const PRICE = 9n * XLM;
 export const MONTH_SECS = 120;
 const TRIAL_MONTHS = 1;
 
-/** The example app's seller: a throwaway testnet account kept in this browser. */
+/** The made-up company behind the example app: a throwaway testnet account kept in this browser. The contracts call it the seller. */
 export const seller = () => practiceKey("seller");
 
 export const openShop = async () => createPlan(await seller(), PRICE, MONTH_SECS, TRIAL_MONTHS);
@@ -18,13 +18,38 @@ export async function charge(sub: number, touch: Touch) {
   return { hash, amount: BigInt(value) };
 }
 
+/** The customer signed in, but their month ended before the charge reached Stellar. Nothing was taken. */
+export class MonthEnded extends Error {
+  readonly month: number;
+  readonly hash: string | undefined;
+  constructor(month: number, hash?: string) {
+    super("That month ended before your payment arrived, so nothing was taken. Sign in again for the new month.");
+    this.month = month;
+    this.hash = hash;
+  }
+}
+
+/** Charges for a sign-in the customer has just made. `month` is the month it was when they made it. */
+export async function settle(sub: number, plan: number, touch: Touch, month: number) {
+  try {
+    return await charge(sub, touch);
+  } catch (e) {
+    const refused = e instanceof ContractRefusal && (e.code === ERR.NotThisRequest || e.code === ERR.NotOpened);
+    if (!refused && !(e instanceof TransactionFailed)) throw e;
+    const now = (await monthClock(await loadPlan(plan)))().month;
+    // A refusal here can only mean the sign-in was for an earlier month: the customer really made it.
+    if (!refused && now === month) throw e;
+    throw new MonthEnded(now - 1, e instanceof TransactionFailed ? e.hash : undefined);
+  }
+}
+
 /** A sign-in for this month that the customer never made. */
 export async function fakeVisit(sub: number, plan: number): Promise<Touch> {
   let visit: Uint8Array = new Uint8Array(32);
   try {
     visit = await currentVisit(await seller(), sub, plan);
   } catch (e) {
-    // After cancelling there is no visit left to copy. The seller can still send a charge.
+    // After cancelling there is no visit left to copy. The company can still send a charge.
     if (!(e instanceof ContractRefusal && e.code === ERR.Cancelled)) throw e;
   }
   return fakeSignIn(visit, PASS_ORIGIN);

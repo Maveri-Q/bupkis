@@ -1,6 +1,6 @@
 import type { Touch } from "./billing/billing.ts";
 
-/** What a seller's page may ask of the sign-in page, and what comes back. */
+/** What a company's page may ask of the sign-in page, and what comes back. */
 export type Ask = { kind: "join"; plan: number } | { kind: "visit"; sub: number } | { kind: "cancel"; sub: number };
 export type Answer =
   | { kind: "join"; sub: number; user: string }

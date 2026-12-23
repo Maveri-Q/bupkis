@@ -1,24 +1,38 @@
-/* The sign-in page looks calm and unlike any seller's page, so it is easy to recognise. */
-:root { --ink: #12233f; --paper: #ffffff; --edge: #1f3fbf; --soft: #e9eefb; --stop: #a8231a; color: var(--ink); background: var(--soft); font: 1.0625rem/1.5 "Segoe UI Variable Text", "Avenir Next", system-ui, sans-serif; }
-* { box-sizing: border-box; }
-body { margin: 0; }
-p { text-wrap: pretty; }
-main { max-width: 30rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 1.5rem; background: var(--paper); display: flex; flex-direction: column; }
-header { margin: 0 -1.5rem 1.75rem; padding: 1rem 1.5rem; background: var(--edge); color: #fff; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
-header p { margin: 0; font-size: .9375rem; }
-.logo { display: block; height: 2.25rem; width: auto; }
-h1 { font: 700 1.75rem/1.15 "Segoe UI Variable Display", "Avenir Next", system-ui, sans-serif; letter-spacing: -.015em; margin: 0 0 1rem; text-wrap: balance; overflow-wrap: anywhere; }
+@import "../brand/brand.css";
+/* The sign-in page is always this one black card with the address on top, so it is easy to recognise. */
+:root { background: linear-gradient(#e9eaec, var(--page) 60vh) no-repeat var(--page); }
+main { max-width: 27.5rem; min-height: 100vh; min-height: 100dvh; margin: 0 auto; padding: 0 1.25rem; display: flex; flex-direction: column; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.25rem 0; }
+header .logo { font-size: 1.25rem; }
+header .logo svg { height: 1.65rem; }
+header p { font-size: .8125rem; line-height: 1.3; color: var(--soft); text-align: right; overflow-wrap: anywhere; }
+header b { display: block; color: var(--ink); font-weight: 600; }
+.reader { flex: none; display: grid; place-items: center; height: 10.5rem; margin-bottom: 1.75rem; border-radius: 2.25rem; background: linear-gradient(115deg, #ffffff38 0 26%, #ffffff0f 38%, #fff0 38.3%), radial-gradient(90% 30% at 50% 0, #ffffff40, #fff0), #08090b; box-shadow: inset 0 1px 0 #ffffff66, inset 0 -1px 0 #ffffff1f, 0 1.75rem 2.25rem -1.25rem #11121480; }
+.reader span { display: grid; place-items: center; width: 6.75rem; height: 6.75rem; border-radius: 50%; background: #060708; box-shadow: 0 0 0 1.5px #ffffff26, inset 0 .4rem .9rem #000; transition: box-shadow .3s, background .3s; }
+.reader svg { width: 5.4rem; fill: none; stroke: #8f93a0; stroke-width: 4.2; stroke-linecap: round; transition: stroke .3s; }
+.reader[data-on="true"] span { background: #0a0f3c; box-shadow: 0 0 0 2px #5c68ff, 0 0 2rem #2b3bffb3; animation: wait 1.6s ease-in-out infinite; }
+.reader[data-on="true"] svg { stroke: #7f89ff; }
+@keyframes wait { 50% { box-shadow: 0 0 0 2px #5c68ff80, 0 0 1rem #2b3bff66; } }
 section { flex: 1; }
-.terms { list-style: none; padding: 0; margin: 0 0 1.25rem; border-top: 1px solid #c4cfee; }
-.terms li { padding: .7rem 0; border-bottom: 1px solid #c4cfee; }
-.cost { font-size: 1.1875rem; margin: 0 0 1.25rem; padding: 1rem 1.1rem; background: var(--soft); border-radius: 10px; }
-button { font: inherit; font-weight: 650; width: 100%; min-height: 3.25rem; padding: .8rem 1rem; margin-top: .6rem; color: #fff; background: var(--edge); border: 2px solid var(--edge); border-radius: 10px; cursor: pointer; }
-button.quiet { color: var(--edge); background: none; }
-button:disabled { opacity: .5; cursor: default; }
-button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.status { min-height: 3rem; }
-.problem { color: var(--stop); font-weight: 600; }
-.subs { list-style: none; padding: 0; margin: 1.25rem 0 0; }
-.subs li { padding: 1rem 0; border-top: 1px solid #c4cfee; }
-.subs p { margin: 0 0 .25rem; }
-footer { font-size: .875rem; padding: 1rem 0; }
+h1 { font-size: 2rem; line-height: 1.06; letter-spacing: -.05em; margin: 0 0 .9rem; overflow-wrap: anywhere; }
+section > p { margin-bottom: .75rem; color: var(--soft); }
+section b { color: var(--ink); font-weight: 600; }
+.terms { margin-bottom: 1.25rem; }
+.terms li { padding: .65rem 0; border-top: 1px solid var(--edge); line-height: 1.4; color: var(--soft); }
+section > .cost { font-size: 1.1875rem; line-height: 1.4; margin-bottom: 1.25rem; }
+section :is(.dark, .soft) { width: 100%; min-height: 3.5rem; margin-top: .65rem; }
+.status { min-height: 3rem; padding-top: .9rem; }
+.status .busy { color: var(--soft); }
+.problem { font-weight: 600; }
+.subs li { padding: 1rem 0; border-top: 1px solid var(--edge); }
+.subs p { color: var(--soft); }
+footer { font-size: .8125rem; color: var(--soft); padding: 1rem 0; }
+@media (max-height: 48rem) { /* the pop-up window: the button must be in view without scrolling */
+  header { padding: .9rem 0; }
+  .reader { height: 7.5rem; margin-bottom: 1.25rem; border-radius: 1.75rem; }
+  .reader span { width: 5.5rem; height: 5.5rem; }
+  .reader svg { width: 4.4rem; }
+  h1 { font-size: 1.75rem; margin-bottom: .75rem; }
+  .terms { margin-bottom: .75rem; }
+  .terms li { padding: .5rem 0; font-size: 1rem; }
+}

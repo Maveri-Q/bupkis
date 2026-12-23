@@ -1,65 +1,226 @@
-import type { ReactNode } from "react";
-import { Logo } from "../brand/Logo.tsx";
-import { YearCard } from "./YearCard.tsx";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { PHONE, type Machine } from "../machine/machine.ts";
+import type { Receipt } from "../machine/receipts.ts";
+import { sound } from "../machine/sound.ts";
+import { Stage } from "../machine/Stage.tsx";
+import { APP, DOLLARS } from "./example.ts";
+import { TopBar } from "./TopBar.tsx";
+import { EXAMPLE_YEAR, MONTHS, paidMonths, toggleMonth, yearCost } from "./year.ts";
 
 const STUDY = "https://marketing.wharton.upenn.edu/wp-content/uploads/2026/02/Strulov-Shlain-Avner-PAPER-Subscriptions.pdf";
 const SLACK = "https://slack.com/help/articles/218915077-fair-billing-policy";
+const HOLD_SECS = 0.8;
+const HELLO = `${APP} is a made-up $${DOLLARS} app. Try it for a few months.`;
 
-/** The opening page. `start` holds the button that opens the demo, and any news about it. */
-export function Landing({ start, footer }: { start: ReactNode; footer: ReactNode }) {
+const monthReceipt = (month: number, used: boolean): Receipt => ({
+  kind: "month", app: APP, when: MONTHS[month]!, signed: used,
+  rows: [["Monthly plan", `$${DOLLARS}.00`], ["Your fingerprint", used ? "Found" : "None"], ["Charge", used ? "Paid" : "Refused"]],
+  amount: used ? `$${DOLLARS}.00` : "$0.00",
+  line: used ? "You showed up, so it’s fair." : "You never showed up. Nothing to pay.",
+  words: used ? ["Your fingerprint", "said yes."] : ["No fingerprint,", "no charge."],
+});
+const yearReceipt = (came: boolean[]): Receipt => ({ kind: "year", app: APP, came, price: DOLLARS });
+const spent = (came: boolean[]) => yearCost(came, DOLLARS);
+
+/** The part of the story in view: the monthly question, the year, or the case for businesses. */
+type Chapter = "month" | "year" | "business";
+
+/** The opening page. `onStart` opens the real demo. */
+export function Landing({ onStart, footer }: { onStart: () => void; footer: ReactNode }) {
+  const [answers, setAnswers] = useState<boolean[]>([]);
+  const [year, setYear] = useState(EXAMPLE_YEAR);
+  const [question, setQuestion] = useState(`Did you use ${APP} in January?`);
+  const [hint, setHint] = useState(HELLO);
+  const [busy, setBusy] = useState(true);
+  const machine = useRef<Machine | null>(null);
+  const chapter = useRef<Chapter>("month");
+  const yearRef = useRef<HTMLElement>(null), businessRef = useRef<HTMLElement>(null);
+
+  const ask = (so_far: boolean[]) => {
+    const m = machine.current, month = MONTHS[so_far.length], { ordinary, here } = spent(so_far);
+    m?.pad("idle");
+    if (!month) {
+      setQuestion(`Your year: $${here} instead of $${ordinary}.`);
+      setHint("Scroll down to see it on one receipt.");
+      m?.show("Your year", `$${here}`);
+      return;
+    }
+    setQuestion(`Did you use ${APP} in ${month}?`);
+    m?.show(month, `Take $${DOLLARS}?`);
+    setBusy(false);
+  };
+  const answer = (used: boolean) => {
+    const m = machine.current, next = [...answers, used], { ordinary, here } = spent(next);
+    setBusy(true);
+    setAnswers(next);
+    if (next.length >= 3) setYear(MONTHS.map((_, i) => next[i] ?? false));
+    setQuestion(used ? `You used it, so $${DOLLARS} is fair.` : `${APP} asked for $${DOLLARS} and got nothing.`);
+    setHint(`You’ve paid $${here}. An ordinary app would have taken $${ordinary}.`);
+    if (used) sound.accepted(); else sound.refused();
+    m?.pad(used ? "accepted" : "idle");
+    m?.show(used ? "Fingerprint found" : "No fingerprint", used ? `Paid $${DOLLARS}` : "Refused");
+    m?.print(monthReceipt(answers.length, used), () => setTimeout(() => { if (chapter.current === "month") ask(next); }, 500));
+  };
+  const read = () => {
+    machine.current?.show("Hold still", "Reading");
+    machine.current?.hold(HOLD_SECS, () => latest.current.answer(true));
+  };
+  const letGo = () => {
+    if (!machine.current?.release()) return;
+    ask(answers);
+    setHint("Hold it a little longer.");
+  };
+  const open = (now: Chapter) => {
+    const m = machine.current;
+    chapter.current = now;
+    if (!m) return;
+    m.release();
+    m.pad("idle");
+    if (now === "month") {
+      m.print(answers.length ? monthReceipt(answers.length - 1, answers.at(-1)!) : monthReceipt(11, false));
+      ask(answers);
+    } else if (now === "year") {
+      m.show("One year", `$${spent(year).here}`);
+      m.load(yearReceipt(year));
+    } else {
+      m.show("For businesses", "Fewer no’s");
+      m.print({ kind: "study" });
+    }
+  };
+  const latest = useRef({ answer, open }); // for callbacks that outlive one render
+  latest.current = { answer, open };
+
+  const follow = useCallback(() => {
+    const seen = (el: HTMLElement) => (innerHeight - el.getBoundingClientRect().top) / innerHeight;
+    const intoYear = seen(yearRef.current!), now = seen(businessRef.current!) > 0.7 ? "business" : intoYear > 0.35 ? "year" : "month";
+    if (now !== chapter.current) latest.current.open(now);
+    if (now === "year") machine.current?.feed((intoYear - 0.35) / 0.75);
+    fadeUnderTop();
+  }, []);
+  useEffect(() => {
+    addEventListener("scroll", follow, { passive: true });
+    return () => removeEventListener("scroll", follow);
+  }, [follow]);
+
+  const onMachine = useCallback((m: Machine | null) => {
+    machine.current = m;
+    if (!m) return;
+    m.show(MONTHS[0]!, `Take $${DOLLARS}?`);
+    m.print(monthReceipt(11, false));
+    setBusy(false);
+    chapter.current = "month";
+    follow(); // the page may open part-way down
+  }, [follow]);
+
+  const change = (month: number) => {
+    const next = toggleMonth(year, month);
+    setYear(next);
+    if (chapter.current !== "year") return;
+    machine.current?.redraw(yearReceipt(next));
+    machine.current?.show("One year", `$${spent(next).here}`);
+  };
+
   return (
     <>
-      <main className="landing">
-        <header className="bar"><Logo /></header>
-        <div className="hero">
-          <div className="pitch">
-            <h1>A subscription that can't charge you for a month you didn't use</h1>
-            <p>To take a month's money, the seller needs your fingerprint sign-in from that month. If you forget, there is no sign-in and no charge.</p>
-            {start}
-          </div>
-          <YearCard />
-        </div>
+      <TopBar>
+        <a href="#year">Your year</a>
+        <a href="#business">For businesses</a>
+        <button type="button" className="dark go" onClick={onStart}>Try it for real</button>
+      </TopBar>
+      <main className="scene" id="top">
+        <Stage onMachine={onMachine} pad={{
+          "aria-label": "Fingerprint pad: press and hold if you used the app",
+          disabled: busy,
+          onPointerDown: (e) => { e.currentTarget.setPointerCapture(e.pointerId); read(); },
+          onPointerUp: letGo, onPointerCancel: letGo,
+          onContextMenu: (e) => e.preventDefault(),
+          onKeyDown: (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); read(); } },
+        }} />
+        <div className="story">
+          <section className="chapter opening">
+            <h1 aria-label="No show, no charge.">
+              {["No", "show,", "no", "charge."].map((word, i) => <span key={i}>{word}{i === 1 ? <br /> : " "}</span>)}
+            </h1>
+            <p className="lead">Subscriptions that can only charge you for a month you used. Your fingerprint is the proof.</p>
+            <div className="ask">
+              <p className="question" aria-live="polite">{question}</p>
+              <div className="pair">
+                <button type="button" className="soft" disabled={busy} onClick={() => answer(false)}>I forgot</button>
+                <button type="button" className="dark" disabled={busy} onClick={() => { setBusy(true); read(); }}>I used it</button>
+              </div>
+              <p className="hint">{hint}</p>
+            </div>
+          </section>
 
-        <section className="how">
-          <h2>What happens each month</h2>
-          <ol>
-            <li><h3>A new stamp is made</h3><p>Stellar makes a random stamp for the month. It did not exist before, so nobody can sign for a month early.</p></li>
-            <li><h3>You sign in, or you don't</h3><p>Your fingerprint signs this month's stamp. You do it to open the app, not to pay a bill.</p></li>
-            <li><h3>The seller asks for the money</h3><p>With your sign-in, the month is paid. Without it, or with an old one, Stellar refuses the charge.</p></li>
-          </ol>
-        </section>
+          <section className="chapter" id="year" ref={yearRef}>
+            <div className="held">
+              <h2>Twelve months.<br />You pay for {paidMonths(year)}.</h2>
+              <p className="lead">An ordinary app takes ${spent(year).ordinary} and hopes you forget. Here it is ${spent(year).here}, because an empty month costs nothing.</p>
+              <ol className="months" aria-label="Tap a month to change it">
+                {MONTHS.map((name, i) => (
+                  <li key={name}>
+                    <button type="button" aria-pressed={year[i]} aria-label={`${name}: ${year[i] ? `came, $${DOLLARS}` : "stayed away, $0"}`} onClick={() => change(i)}>{name.slice(0, 3)}</button>
+                  </li>
+                ))}
+              </ol>
+              <p className="hint">Tap a month to add or remove a visit.</p>
+            </div>
+          </section>
+
+          <section className="chapter" id="business" ref={businessRef}>
+            <div className="held">
+              <h2>More people say yes<br />when forgetting is free.</h2>
+              <p className="lead">In <a href={STUDY} target="_blank" rel="noreferrer">a study of over a million readers</a>, 35% fewer people started a trial when it renewed by itself. To be fair, those trials still earned slightly more per reader.</p>
+            </div>
+          </section>
+        </div>
       </main>
 
-      <section className="sellers">
-        <div className="inner">
-          <h2>Why would a seller agree to this?</h2>
-          <div className="case">
-            <p className="finding"><b>35% fewer</b> readers took a newspaper's trial when it renewed by itself.</p>
-            <div>
-              <p>People know they forget to cancel, so many never start. In that test on over a million readers, 23% fewer ever subscribed over 20 months. <a href={STUDY} target="_blank" rel="noreferrer">Read the study</a></p>
-              <p>The renewing trial still earned the newspaper slightly more per reader. So this is for sellers who want more customers and more trust, not the most from each one.</p>
-            </div>
-          </div>
-          <ul className="reasons">
-            <li><h3>A promise customers can check</h3><p>Slack already <a href={SLACK} target="_blank" rel="noreferrer">gives credit for members who stop using it</a>. You have to trust Slack to do that. Here the contract does it, and the seller can't switch it off.</p></li>
-            <li><h3>Proof behind every charge</h3><p>Each payment carries the customer's own sign-in from that month. The money goes straight to the seller, and Bupkis takes no cut.</p></li>
-            <li><h3>Made for apps people open</h3><p>It suits fitness, languages, courses and small tools. It does not suit storage, insurance, or anything used without signing in.</p></li>
-          </ul>
-          <div className="code">
-            <h3>What a seller's app does</h3>
-            <pre tabIndex={0} aria-label="Example code"><code>{`// once: a price, a month length, free months
-const plan = await createPlan(seller, price, monthSecs, freeMonths);
+      <section className="plain steps">
+        <h2>What happens each month</h2>
+        <ol>
+          <li><h3>Stellar makes a new stamp</h3><p>It is random and did not exist before, so nobody can sign for a month early.</p></li>
+          <li><h3>You sign in, or you don’t</h3><p>Your fingerprint signs this month’s stamp. You do it to open the app, not to pay a bill.</p></li>
+          <li><h3>The app asks for the money</h3><p>With your sign-in, the month is paid. Without it, or with an old one, Stellar refuses the charge.</p></li>
+        </ol>
+      </section>
+
+      <section className="plain why">
+        <h2>Why a company would choose this</h2>
+        <ul>
+          <li><h3>A promise customers can check</h3><p>Slack already <a href={SLACK} target="_blank" rel="noreferrer">gives credit for members who stop using it</a>, but you have to trust Slack to do it. Here the contract does it, and the company can’t switch it off.</p></li>
+          <li><h3>Proof behind every charge</h3><p>Each payment carries the customer’s own sign-in from that month. The money goes straight to the company, and Bupkis takes no cut.</p></li>
+          <li><h3>Made for apps people open</h3><p>It suits fitness, languages, courses and small tools. It does not suit storage, insurance, or anything used without signing in.</p></li>
+        </ul>
+        <div className="code">
+          <h3>Three calls in the company’s app</h3>
+          <pre tabIndex={0} aria-label="Example code"><code>{`// once: a price, a month length, free months
+const plan = await createPlan(company, price, monthSecs, freeMonths);
 
 // when the customer opens the app
 const { touch } = await openPass(PASS_ORIGIN, { kind: "visit", sub });
 
 // refused by Stellar if they didn't come this month
-await bill(seller, sub, touch);`}</code></pre>
-            <p>These are the calls this demo makes.</p>
-          </div>
+await bill(company, sub, touch);`}</code></pre>
         </div>
       </section>
-      <div className="landing end">{footer}</div>
+
+      <section className="plain last">
+        <h2>Forget on purpose.</h2>
+        <p className="lead">Start a free month of {APP}, then stay away. Every charge it tries is sent to Stellar for real, with pretend money. It takes about five minutes.</p>
+        <button type="button" className="dark" onClick={onStart}>Try it for real</button>
+        {footer}
+      </section>
     </>
   );
+}
+
+/** Words fade before they slide under the bar at the top, or under the machine on a phone. */
+function fadeUnderTop(): void {
+  const phone = innerWidth < PHONE, edge = phone ? document.querySelector(".stage")!.clientHeight - 60 : 50;
+  for (const el of document.querySelectorAll<HTMLElement>(".chapter :is(h1, h2, .lead, .ask, .months, .hint)")) {
+    const shown = Math.max(0, Math.min(1, (el.getBoundingClientRect().top - edge) / (phone ? 45 : 70)));
+    el.style.opacity = String(shown);
+    el.style.visibility = shown === 0 ? "hidden" : "";
+  }
 }

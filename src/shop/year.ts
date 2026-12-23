@@ -1,15 +1,11 @@
 export const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-/** `tried` is the month the seller is shown failing to charge, or null when there is none. */
-export interface Year { came: boolean[]; tried: number | null }
+/** Someone who came in January and February, forgot, and came back once in September. */
+export const EXAMPLE_YEAR: boolean[] = MONTHS.map((_, i) => [0, 1, 8].includes(i));
 
-/** Adds or removes a visit. The seller then tries the month just emptied, or the first empty one left. */
-export function toggleMonth({ came, tried }: Year, month: number): Year {
-  const next = came.map((c, i) => (i === month ? !c : c));
-  if (!next[month]) return { came: next, tried: month };
-  if (tried !== month) return { came: next, tried };
-  const empty = next.indexOf(false);
-  return { came: next, tried: empty < 0 ? null : empty };
-}
+export const toggleMonth = (came: boolean[], month: number) => came.map((c, i) => (i === month ? !c : c));
 
-export const yearCost = ({ came }: Year, price: number) => ({ ordinary: came.length * price, here: came.filter(Boolean).length * price });
+export const yearCost = (came: boolean[], price: number) => ({ ordinary: came.length * price, here: came.filter(Boolean).length * price });
+
+const COUNT = ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "all twelve"];
+export const paidMonths = (came: boolean[]) => COUNT[came.filter(Boolean).length]!;

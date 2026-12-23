@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Logo } from "../brand/Logo.tsx";
+import { FINGERPRINT } from "../brand/fingerprint.ts";
 import { balanceOf, explain, loadPlan, loadSub, money, monthClock, type Plan, type Sub } from "../billing/billing.ts";
 import { answer, readAsk, type Answer } from "../bridge.ts";
 import { CEILING_MONTHS, cancel, createPass, feePayer, findPass, join, savedPass, showUp, type Pass } from "./account.ts";
@@ -44,6 +45,10 @@ function useJob() {
   };
   return { step, problem, run };
 }
+/** The black pad at the top. It lights up while the device is waiting for a finger. */
+const Reader = ({ on }: { on: boolean }) => (
+  <div className="reader" data-on={on} aria-hidden="true"><span><svg viewBox="-50 -50 100 100"><path d={FINGERPRINT} /></svg></span></div>
+);
 const Status = ({ step, problem }: { step: string | null; problem: string | null }) => (
   <div className="status" aria-live="polite">
     {step && <p className="busy">{step}…</p>}
@@ -56,11 +61,12 @@ function GetPass({ onDone }: { onDone: (p: Pass) => void }) {
   useEffect(() => { feePayer().catch(() => { /* tried again, with the error shown, on the click */ }); }, []);
   return (
     <section>
+      <Reader on={!!job.step} />
       <h1>First, make your pass</h1>
       <p>Your pass is an account that opens with your fingerprint, face or device PIN. There is no password and no wallet to install.</p>
       <p>It comes with 100 XLM of pretend money.</p>
-      <button disabled={!!job.step} onClick={() => job.run("Getting ready", async (say) => onDone(await createPass(say)))}>Make my pass</button>
-      <button className="quiet" disabled={!!job.step} onClick={() => job.run("Looking for your pass", async () => onDone(await findPass()))}>I already have one</button>
+      <button className="dark" disabled={!!job.step} onClick={() => job.run("Getting ready", async (say) => onDone(await createPass(say)))}>Make my pass</button>
+      <button className="soft" disabled={!!job.step} onClick={() => job.run("Looking for your pass", async () => onDone(await findPass()))}>I already have one</button>
       <Status {...job} />
     </section>
   );
@@ -92,7 +98,7 @@ function Request({ pass }: { pass: Pass }) {
 
   if (loadError) return <section><h1>This request cannot be shown</h1><p className="problem">{loadError}</p></section>;
   if (!facts) return <section><p className="busy">Reading the request from the network…</p></section>;
-  if (done) return <section><h1>{done}</h1><p>You can close this window.</p></section>;
+  if (done) return <section><Reader on /><h1>{done}</h1><p>You can close this window.</p></section>;
   if (facts.sub && facts.sub.user !== pass.address) {
     return <section><h1>This is not your subscription</h1><p>It belongs to a different pass, so nothing can happen here.</p></section>;
   }
@@ -108,6 +114,7 @@ function Request({ pass }: { pass: Pass }) {
     const trial = facts.plan.trial;
     return (
       <section>
+        <Reader on={!!job.step} />
         <h1>Subscribe at {host}?</h1>
         <ul className="terms">
           {trial > 0 && <li>{trial === 1 ? "The first month is free." : `The first ${trial} months are free.`} It never turns into a charge unless you come back.</li>}
@@ -115,7 +122,7 @@ function Request({ pass }: { pass: Pass }) {
           <li>The price stays the same, and they can never take more than {money(facts.plan.price * CEILING_MONTHS)} in total.</li>
           <li>You can cancel here at any time.</li>
         </ul>
-        <button disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
+        <button className="dark" disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
           const sub = await join(pass, facts.planId, facts.plan);
           remember(sub);
           finish("You are subscribed", { kind: "join", sub, user: pass.address });
@@ -127,9 +134,10 @@ function Request({ pass }: { pass: Pass }) {
   if (ask.kind === "cancel") {
     return (
       <section>
+        <Reader on={!!job.step} />
         <h1>Cancel your subscription at {host}?</h1>
         <p>It ends straight away. This does not count as signing in, so it costs nothing.</p>
-        <button disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
+        <button className="dark" disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
           await cancel(pass, ask.sub);
           finish("Cancelled", { kind: "cancel", sub: ask.sub });
         })}>Cancel subscription</button>
@@ -142,11 +150,12 @@ function Request({ pass }: { pass: Pass }) {
   const settled = sub.billed !== null && sub.billed !== undefined && Number(sub.billed) === month;
   return (
     <section>
+      <Reader on={!!job.step} />
       <h1>Sign in to {host}?</h1>
       <p className="cost">{settled ? "This month is already settled, so signing in again costs nothing."
         : free ? "This month is free."
           : <>Signing in lets them charge you <b>{price}</b> for this month.</>}</p>
-      <button disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
+      <button className="dark" disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async () => {
         finish("You are signed in", { kind: "visit", sub: ask.sub, touch: await showUp(pass, ask.sub, sub.plan, month) });
       })}>Sign in</button>
       <Status {...job} />
@@ -176,7 +185,7 @@ function Home({ pass }: { pass: Pass }) {
           <li key={id}>
             <p><b>Subscription {id}</b>, {money(sub.price)} for each month you sign in</p>
             <p>{money(sub.price * CEILING_MONTHS - sub.left)} paid since you joined. {sub.active ? `They can take at most ${money(sub.left)} more.` : "Cancelled."}</p>
-            {sub.active && <button className="quiet" disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async (say) => {
+            {sub.active && <button className="soft" disabled={!!job.step} onClick={() => job.run("Waiting for your fingerprint", async (say) => {
               await cancel(pass, id);
               say("Checking");
               await load();

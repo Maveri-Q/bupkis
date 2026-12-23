@@ -5,8 +5,8 @@ const text = (s: string) => new TextEncoder().encode(s);
 const b64url = (b: Uint8Array) => btoa(String.fromCharCode(...b)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 /**
- * The best fake a dishonest seller can make: the right customer, the right month, the right
- * website, all correct. Only the key is the seller's own, because the customer's never leaves
+ * The best fake a dishonest company can make: the right customer, the right month, the right
+ * website, all correct. Only the key is the company's own, because the customer's never leaves
  * their device. The contract must refuse it.
  */
 export async function fakeSignIn(visit: Uint8Array, passOrigin: string): Promise<Touch> {

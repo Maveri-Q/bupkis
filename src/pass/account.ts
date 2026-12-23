@@ -99,7 +99,7 @@ const APPROVAL_LEDGERS = 120_000;
 export const CEILING_MONTHS = 12n;
 
 export async function join(pass: Pass, planId: number, plan: Plan): Promise<number> {
-  // Someone may have closed the window after touching but before the seller's page heard back.
+  // Someone may have closed the window after touching but before the company's page heard back.
   const already = await subscriptionOf(pass.address, planId);
   if (already !== null) return already;
   const payer = await feePayer();
@@ -115,7 +115,7 @@ export async function cancel(pass: Pass, subId: number): Promise<void> {
 }
 
 /**
- * Shows up: signs this month's visit. The page works out what to sign itself, never the seller.
+ * Shows up: signs this month's visit. The page works out what to sign itself, never the company.
  * `shownMonth` is the month whose cost was on screen: if it has passed, nothing is signed.
  */
 export async function showUp(pass: Pass, subId: number, planId: number, shownMonth: number): Promise<Touch> {

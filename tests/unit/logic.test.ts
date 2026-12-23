@@ -6,7 +6,8 @@ import { futureAddress } from "../../src/pass/account.ts";
 import { rawSignature, visitChallenge } from "../../src/pass/passkey.ts";
 import { fakeSignIn } from "../../src/shop/cheat.ts";
 import { addMark, type Mark } from "../../src/shop/desk.ts";
-import { MONTHS, toggleMonth, yearCost, type Year } from "../../src/shop/year.ts";
+import { EXAMPLE_YEAR, MONTHS, paidMonths, toggleMonth, yearCost } from "../../src/shop/year.ts";
+import { Paper } from "../../src/machine/paper.ts";
 import { ContractRefusal } from "../../src/stellar/client.ts";
 import { StrKey } from "@stellar/stellar-sdk";
 
@@ -33,7 +34,7 @@ describe("signatures", () => {
   });
 });
 
-describe("requests from a seller's page", () => {
+describe("requests from a company's page", () => {
   const from = "https://shop.example";
   it("survive the trip", () => {
     const url = new URL(askUrl("https://pass.example", { kind: "visit", sub: 4 }, from));
@@ -70,7 +71,7 @@ it("every contract error has its own plain sentence", () => {
   expect(words).not.toContain("The contract refused this.");
 });
 
-it("the seller's fake is right in everything but the key", async () => {
+it("the company's fake is right in everything but the key", async () => {
   const t = await fakeSignIn(new Uint8Array(32), "https://pass.example");
   expect(t.authData.length).toBe(37);
   expect(JSON.parse(new TextDecoder().decode(t.clientData))).toMatchObject({ type: "webauthn.get", origin: "https://pass.example", crossOrigin: false });
@@ -85,16 +86,50 @@ it("a pass address is known before the account exists", () => {
 });
 
 describe("the example year", () => {
-  const year: Year = { came: MONTHS.map((_, i) => i < 2), tried: 2 };
-  it("charges only for months with a sign-in", () => {
-    expect(yearCost(year, 9)).toEqual({ ordinary: 108, here: 18 });
-    expect(yearCost(toggleMonth(year, 5), 9).here).toBe(27);
+  it("charges only for months with a visit", () => {
+    expect(yearCost(EXAMPLE_YEAR, 9)).toEqual({ ordinary: 108, here: 27 });
+    expect(yearCost(toggleMonth(EXAMPLE_YEAR, 0), 9).here).toBe(18);
+    expect(yearCost(toggleMonth(EXAMPLE_YEAR, 5), 9).here).toBe(36);
+    expect(yearCost(MONTHS.map(() => true), 9)).toEqual({ ordinary: 108, here: 108 });
   });
-  it("shows the refusal on a month nobody came, and on none when every month has a sign-in", () => {
-    expect(toggleMonth(year, 0).tried).toBe(0);
-    expect(toggleMonth(year, 2).tried).toBe(3);
-    const full = MONTHS.reduce<Year>((y, _, i) => (y.came[i] ? y : toggleMonth(y, i)), year);
-    expect(full.tried).toBeNull();
-    expect(yearCost(full, 9)).toEqual({ ordinary: 108, here: 108 });
+  it("changes one month and leaves the rest", () => {
+    expect(toggleMonth(toggleMonth(EXAMPLE_YEAR, 4), 4)).toEqual(EXAMPLE_YEAR);
+    expect(toggleMonth(EXAMPLE_YEAR, 4).filter((c, i) => c !== EXAMPLE_YEAR[i])).toHaveLength(1);
+  });
+  it("counts the paid months in words", () => {
+    expect(paidMonths(EXAMPLE_YEAR)).toBe("three");
+    expect(paidMonths(MONTHS.map(() => false))).toBe("none");
+    expect(paidMonths(MONTHS.map(() => true))).toBe("all twelve");
+  });
+});
+
+describe("the paper", () => {
+  const slot: [number, number, number] = [500, 200, 40];
+  const printed = (out: number) => {
+    const p = new Paper(300, 400);
+    p.feed(out);
+    for (let i = 0; i < 300; i++) p.step(1 / 60, i / 60, slot);
+    return p;
+  };
+  const length = (p: Paper) => p.points.reduce((sum, a, i) => { const b = p.points[i + 1]; return b ? sum + Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : sum; }, 0);
+  it("never stretches, and hangs down from the slot", () => {
+    const p = printed(400), top = p.points.at(-1)!;
+    expect(length(p)).toBeCloseTo(400, 3);
+    expect([top.x, top.y, top.z]).toEqual(slot);
+    expect(p.points[0]!.y).toBeGreaterThan(200 + 300);
+  });
+  it("cannot be fed out further than it is long", () => expect(printed(9999).out).toBe(400));
+  it("stays in one piece however hard it is brushed", () => {
+    const p = printed(400);
+    for (let i = 0; i < 200; i++) { p.nudge(200, -5, 0.3); p.step(1 / 60, i / 60, slot); }
+    expect(length(p)).toBeCloseTo(400, 3);
+    expect(p.points[0]!.y).toBeGreaterThan(200 + 200);
+  });
+  it("falls away once it is torn off", () => {
+    const p = printed(400), before = p.points[0]!.y;
+    p.tear();
+    for (let i = 0; i < 40; i++) p.step(1 / 60, i / 60, slot);
+    expect(p.torn).toBe(true);
+    expect(p.points[0]!.y).toBeGreaterThan(before + 100);
   });
 });
