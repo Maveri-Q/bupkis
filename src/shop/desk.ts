@@ -1,9 +1,11 @@
-import { ERR, XLM, bill, createPlan, currentVisit, loadPlan, monthClock, recordRefusedBill, type Touch } from "../billing/billing.ts";
-import { ContractRefusal, TransactionFailed, practiceKey } from "../stellar/client.ts";
+import { DOLLAR, ERR, createPlan, currentVisit, recordRefusedBill, type Touch } from "../billing/billing.ts";
+import { MonthEnded, charge as companyCharge, monthNow } from "../company/charge.ts";
+import { ContractRefusal, practiceKey } from "../stellar/client.ts";
 import { PASS_ORIGIN } from "../sites.ts";
 import { fakeSignIn } from "./cheat.ts";
+import { DOLLARS } from "./example.ts";
 
-export const PRICE = 9n * XLM;
+export const PRICE = BigInt(DOLLARS) * DOLLAR;
 /** A demo month is two minutes, so nobody has to wait for a real one. */
 export const MONTH_SECS = 120;
 const TRIAL_MONTHS = 1;
@@ -13,33 +15,15 @@ export const seller = () => practiceKey("seller");
 
 export const openShop = async () => createPlan(await seller(), PRICE, MONTH_SECS, TRIAL_MONTHS);
 
-export async function charge(sub: number, touch: Touch) {
-  const { hash, value } = await bill(await seller(), sub, touch);
-  return { hash, amount: BigInt(value) };
-}
+export const charge = async (sub: number, plan: number, touch: Touch) => companyCharge(await seller(), sub, plan, touch);
 
-/** The customer signed in, but their month ended before the charge reached Stellar. Nothing was taken. */
-export class MonthEnded extends Error {
-  readonly month: number;
-  readonly hash: string | undefined;
-  constructor(month: number, hash?: string) {
-    super("That month ended before your payment arrived, so nothing was taken. Sign in again for the new month.");
-    this.month = month;
-    this.hash = hash;
-  }
-}
-
-/** Charges for a sign-in the customer has just made. `month` is the month it was when they made it. */
-export async function settle(sub: number, plan: number, touch: Touch, month: number) {
+/** Charges for a sign-in the customer has just made. They really made it, so a refusal means their month is over. */
+export async function settle(sub: number, plan: number, touch: Touch) {
   try {
-    return await charge(sub, touch);
+    return await charge(sub, plan, touch);
   } catch (e) {
-    const refused = e instanceof ContractRefusal && (e.code === ERR.NotThisRequest || e.code === ERR.NotOpened);
-    if (!refused && !(e instanceof TransactionFailed)) throw e;
-    const now = (await monthClock(await loadPlan(plan)))().month;
-    // A refusal here can only mean the sign-in was for an earlier month: the customer really made it.
-    if (!refused && now === month) throw e;
-    throw new MonthEnded(now - 1, e instanceof TransactionFailed ? e.hash : undefined);
+    const tooLate = e instanceof ContractRefusal && (e.code === ERR.NotThisRequest || e.code === ERR.NotOpened);
+    throw tooLate ? new MonthEnded((await monthNow(plan)) - 1) : e;
   }
 }
 
@@ -60,7 +44,17 @@ export const recordRefused = async (shop: { sub: number; plan: number; user: str
   recordRefusedBill(await seller(), shop.sub, shop.plan, shop.user, touch);
 
 export type Mark = { month: number; kind: "paid" | "free"; hash: string } | { month: number; kind: "refused" };
-export interface Saved { plan: number; joinedMonth: number; sub: number | null; user: string | null; cancelled: boolean; last: Touch | null; marks: Mark[] }
+/** What the demo remembers between visits. */
+export interface Saved {
+  plan: number;
+  joinedMonth: number;
+  sub: number | null;
+  user: string | null;
+  cancelled: boolean;
+  /** The last real sign-in, for trying to use it twice. */
+  last: Touch | null;
+  marks: Mark[];
+}
 
 const STORE = "shop";
 export function savedShop(): Saved | null {

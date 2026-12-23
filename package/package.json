@@ -1,0 +1,18 @@
+{
+  "name": "bupkis",
+  "version": "0.1.0",
+  "description": "Subscriptions that can only charge for a month if the customer showed up. Stellar testnet only.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./page": "./dist/company/page.js",
+    "./server": "./dist/company/server.js"
+  },
+  "files": ["dist"],
+  "dependencies": {
+    "@stellar/stellar-sdk": "17.5.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}

@@ -130,7 +130,8 @@ class GlossyMachine implements Machine {
 
   private insert(receipt: Receipt): Loaded {
     const width = this.at.unit * PAPER_HALF_WIDTH * 2, picture = drawReceipt(receipt);
-    const sheet: Loaded = { paper: new Paper(width, receiptHeight(receipt) * width / RECEIPT_WIDTH), ink: this.renderer.texture(picture), picture, target: null };
+    const paper = new Paper(width, receiptHeight(receipt) * width / RECEIPT_WIDTH);
+    const sheet: Loaded = { paper, ink: this.renderer.texture(picture), picture, target: null };
     this.sheets.push(sheet);
     return (this.current = sheet);
   }
@@ -235,7 +236,8 @@ class GlossyMachine implements Machine {
 
     const turn = this.move(dt), slot = this.slotIn(turn);
     for (const s of this.sheets) {
-      if (s.paper.torn && s.paper.points[s.paper.points.length >> 1]!.y > this.size.h * (this.phone ? 0.4 : 0.72)) s.paper.fade = Math.max(0, s.paper.fade - dt * 3.2);
+      const middle = s.paper.points[s.paper.points.length >> 1]!, gone = this.size.h * (this.phone ? 0.4 : 0.72);
+      if (s.paper.torn && middle.y > gone) s.paper.fade = Math.max(0, s.paper.fade - dt * 3.2);
       s.paper.step(dt, this.calm ? 0 : this.clock, slot);
     }
     for (const s of this.sheets) if (s !== this.current && s.paper.fade === 0) this.renderer.free(s.ink);

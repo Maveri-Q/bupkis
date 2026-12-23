@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Logo } from "../brand/Logo.tsx";
 import { FINGERPRINT } from "../brand/fingerprint.ts";
-import { balanceOf, explain, loadPlan, loadSub, money, monthClock, type Plan, type Sub } from "../billing/billing.ts";
+import { TOKEN, balanceOf, explain, loadPlan, loadSub, money, monthClock, type Plan, type Sub } from "../billing/billing.ts";
 import { answer, readAsk, type Answer } from "../bridge.ts";
 import { CEILING_MONTHS, cancel, createPass, feePayer, findPass, join, savedPass, showUp, type Pass } from "./account.ts";
 
@@ -64,7 +64,7 @@ function GetPass({ onDone }: { onDone: (p: Pass) => void }) {
       <Reader on={!!job.step} />
       <h1>First, make your pass</h1>
       <p>Your pass is an account that opens with your fingerprint, face or device PIN. There is no password and no wallet to install.</p>
-      <p>It comes with 100 XLM of pretend money.</p>
+      <p>It comes with 100 pretend dollars.</p>
       <button className="dark" disabled={!!job.step} onClick={() => job.run("Getting ready", async (say) => onDone(await createPass(say)))}>Make my pass</button>
       <button className="soft" disabled={!!job.step} onClick={() => job.run("Looking for your pass", async () => onDone(await findPass()))}>I already have one</button>
       <Status {...job} />
@@ -87,6 +87,8 @@ function Request({ pass }: { pass: Pass }) {
       const sub = ask.kind === "join" ? null : await loadSub(ask.sub);
       const planId = ask.kind === "join" ? ask.plan : sub!.plan;
       const plan = await loadPlan(planId);
+      // Prices here are shown in dollars, so a plan in anything else would be shown wrongly. Cancelling is always allowed.
+      if (plan.token !== TOKEN && ask.kind !== "cancel") throw new Error("This plan charges in money your pass does not know, so nothing can be agreed here.");
       const clock = await monthClock(plan);
       if (gone) return;
       setMonth(clock().month);

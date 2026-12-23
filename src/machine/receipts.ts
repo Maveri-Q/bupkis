@@ -16,7 +16,11 @@ export const receiptHeight = (r: Receipt) => HEIGHT[r.kind];
 type Pen = CanvasRenderingContext2D;
 interface Style { size: number; weight?: number; colour?: string; right?: boolean; tight?: number; room?: number }
 
-export const fontsReady = () => Promise.all([450, 500, 550, 600].map((w) => document.fonts.load(`${w} 40px ${FONT}`, "Ab$9.,"))).then(() => undefined, () => undefined);
+/** Waits for the font. If it never comes, receipts are drawn in the system's own. */
+export async function fontsReady(): Promise<void> {
+  const weights = [450, 500, 550, 600].map((w) => document.fonts.load(`${w} 40px ${FONT}`, "Ab$9.,"));
+  await Promise.allSettled(weights);
+}
 
 function canvas(width: number, height: number): [HTMLCanvasElement, Pen] {
   const c = document.createElement("canvas");
@@ -24,7 +28,8 @@ function canvas(width: number, height: number): [HTMLCanvasElement, Pen] {
   c.height = height;
   return [c, c.getContext("2d")!];
 }
-function write(pen: Pen, words: string, x: number, y: number, { size, weight = 450, colour = INK, right = false, tight = 0.02, room = RIGHT - LEFT + 8 }: Style): void {
+function write(pen: Pen, words: string, x: number, y: number, style: Style): void {
+  const { size, weight = 450, colour = INK, right = false, tight = 0.02, room = RIGHT - LEFT + 8 } = style;
   pen.font = `${weight} ${size}px ${FONT}, sans-serif`;
   pen.letterSpacing = `${-size * tight}px`;
   pen.fillStyle = colour;

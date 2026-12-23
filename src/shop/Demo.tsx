@@ -9,7 +9,8 @@ import { Stage } from "../machine/Stage.tsx";
 import { NETWORK } from "../network.ts";
 import { PASS_ORIGIN } from "../sites.ts";
 import { ContractRefusal, TransactionFailed } from "../stellar/client.ts";
-import { MONTH_SECS, MonthEnded, PRICE, addMark, charge, fakeVisit, recordRefused, settle, type Mark, type Saved } from "./desk.ts";
+import { MonthEnded } from "../company/charge.ts";
+import { MONTH_SECS, PRICE, addMark, charge, fakeVisit, recordRefused, settle, type Mark, type Saved } from "./desk.ts";
 import { APP } from "./example.ts";
 import { TopBar } from "./TopBar.tsx";
 
@@ -85,7 +86,8 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
     if (!clock) return;
     const ended = lastMonth.current;
     lastMonth.current = now.month;
-    if (ended === null || ended === now.month || busy === SETTLING || !active || ended < shop.joinedMonth || shop.marks.some((m) => m.month === ended)) return;
+    if (ended === null || ended === now.month || busy === SETTLING) return;
+    if (!active || ended < shop.joinedMonth || shop.marks.some((m) => m.month === ended)) return;
     machine?.print(receipt(monthName(ended), "None", "None", NOTHING, "You stayed away. Nothing to pay."));
   }, [clock, now.month]);
 
@@ -104,7 +106,8 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
       const hash = e instanceof MonthEnded || e instanceof TransactionFailed ? e.hash : undefined;
       say({ tone: e instanceof WindowClosed ? "good" : "problem", words: explain(e), ...(hash ? { hash } : {}) });
       if (e instanceof MonthEnded) {
-        return show("The month ended", "Not charged", receipt(monthName(e.month), "Found", "Too late", NOTHING, "The month ended first. Nothing to pay.", hash));
+        const slip = receipt(monthName(e.month), "Found", "Too late", NOTHING, "The month ended first. Nothing to pay.", hash);
+        return show("The month ended", "Not charged", slip);
       }
       setFlash(null);
       machine?.pad("idle");
@@ -128,8 +131,7 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
     const { touch } = await openPass(PASS_ORIGIN, { kind: "visit", sub: shop.sub! });
     setBusy(SETTLING);
     setFlash(["Fingerprint found", "Settling"]);
-    const month = clock!().month;
-    const { hash, amount } = await settle(shop.sub!, shop.plan, touch, month);
+    const { hash, amount, month } = await settle(shop.sub!, shop.plan, touch);
     const settled: Mark = { month, kind: amount > 0n ? "paid" : "free", hash };
     setShop({ ...shop, last: touch, marks: addMark(shop.marks, settled) });
     say({ tone: "good", words: amount > 0n ? `You showed up, so ${money(amount)} went to ${APP}.` : "You showed up. This month is free.", hash });
@@ -142,7 +144,9 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
     show("You cancelled", "Goodbye", null);
   });
   /** A cheat should end in a refusal. Anything Stellar did not refuse is reported as it is. */
-  const cheat = (label: string, fingerprint: string, makeTouch: () => Promise<Touch>) => run(label, [`${APP} asks for`, `${money(PRICE)}?`], async () => {
+  const cheat = (label: string, fingerprint: string, makeTouch: () => Promise<Touch>) =>
+    run(label, [`${APP} asks for`, `${money(PRICE)}?`], () => tryCheat(fingerprint, makeTouch));
+  const tryCheat = async (fingerprint: string, makeTouch: () => Promise<Touch>) => {
     const month = clock!().month, { sub, plan: planId, user: customer } = shop;
     const failed = (hash: string) => {
       say({ tone: "problem", words: "That charge went through. It should not have.", hash });
@@ -150,7 +154,7 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
     };
     const touch = await makeTouch();
     try {
-      return failed((await charge(sub!, touch)).hash);
+      return failed((await charge(sub!, planId, touch)).hash);
     } catch (e) {
       if (!(e instanceof ContractRefusal)) throw e;
       // You may have cancelled on the sign-in page, where this page cannot see it. Stellar's answer settles it.
@@ -162,19 +166,22 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
       if (record && !record.refused) return failed(record.hash);
       const hash = record?.hash;
       say({ tone: "refused", words: `Refused. ${explain(e)} ${APP} got nothing.`, ...(hash ? { hash } : {}) });
-      const why = cancelled ? `You cancelled, so ${APP} gets nothing.` : e.code === ERR.AlreadyBilled ? "This month is already settled." : "Not your sign-in for this month.";
+      const why = cancelled ? `You cancelled, so ${APP} gets nothing.`
+        : e.code === ERR.AlreadyBilled ? "This month is already settled."
+          : "Not your sign-in for this month.";
       sound.refused();
       show("No fingerprint", "Refused", receipt(monthName(month), fingerprint, "Refused", NOTHING, why, hash));
     }
-  });
+  };
 
   const [task, detail] = !clock ? [`Opening ${APP}`, "Reading it from the Stellar test network."]
     : !joined ? ["Start your free month", `${APP} is a made-up app with ten-minute Pilates classes. ${money(PRICE)} for each month you use it.`]
       : shop.cancelled ? ["You cancelled", `${APP} can still try to charge you. See what happens.`]
         : signedIn ? ["Now forget about it", `You showed up this month. Wait for the next one, and don’t sign in.`]
           : mark?.kind === "refused" ? ["Refused", "Sign in when you want to see a fair charge."]
-            : ["You forgot to come", `You have not come this month. Let ${APP} try to take the money.`];
-  const forgot = active && !signedIn && mark?.kind !== "refused";
+            : now.month === shop.joinedMonth ? ["This month is free", `Sign in to use ${APP}. Or stay away, and see if it can charge you.`]
+              : ["You haven’t come yet", `It is a new month and you have not signed in. Let ${APP} try to take the money.`];
+  const forgot = active && !signedIn && mark?.kind !== "refused" && now.month !== shop.joinedMonth;
   const mainAction = !joined || shop.cancelled ? joinNow : signIn;
   const stuck = !!busy || !clock;
 

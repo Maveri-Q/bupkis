@@ -1,15 +1,17 @@
 import { generateKeyPairSync, sign, verify } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { ERR, explain, monthAt } from "../../src/billing/billing.ts";
+import { DOLLAR, ERR, explain, money, monthAt } from "../../src/billing/billing.ts";
 import { askUrl, readAsk } from "../../src/bridge.ts";
+import { openPlan } from "../../src/company/server.ts";
+import { packVisit, unpackVisit } from "../../src/company/visit.ts";
 import { futureAddress } from "../../src/pass/account.ts";
 import { rawSignature, visitChallenge } from "../../src/pass/passkey.ts";
 import { fakeSignIn } from "../../src/shop/cheat.ts";
 import { addMark, type Mark } from "../../src/shop/desk.ts";
 import { EXAMPLE_YEAR, MONTHS, paidMonths, toggleMonth, yearCost } from "../../src/shop/year.ts";
 import { Paper } from "../../src/machine/paper.ts";
-import { ContractRefusal } from "../../src/stellar/client.ts";
-import { StrKey } from "@stellar/stellar-sdk";
+import { ContractRefusal, keySigner } from "../../src/stellar/client.ts";
+import { Keypair, StrKey } from "@stellar/stellar-sdk";
 
 const ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 
@@ -45,6 +47,19 @@ describe("requests from a company's page", () => {
     "", "?ask=visit&id=1", "?ask=pay&id=1&from=https://shop.example", "?ask=visit&id=-1&from=https://shop.example",
     "?ask=visit&id=1&from=javascript:alert(1)", "?ask=visit&id=1&from=https://shop.example/path", "?ask=visit&id=1&from=*",
   ])("are ignored when malformed: %s", (q) => expect(readAsk(q)).toBeNull());
+});
+
+describe("the company package", () => {
+  const visit = { authData: new Uint8Array([0, 255, 7]), clientData: new TextEncoder().encode('{"a":"é"}'), signature: new Uint8Array(64).fill(200) };
+  it("carries a sign-in to the server unchanged", () => expect(unpackVisit(packVisit(visit))).toEqual(visit));
+  it.each(["", "null", "{}", "[]", '["","",""]', '["a","b","%%"]', packVisit({ ...visit, signature: new Uint8Array(63) })])(
+    "refuses anything else: %s", (text) => expect(() => unpackVisit(text)).toThrow("That is not a sign-in."));
+  it.each([0, -9, Number.NaN, 0.001, 9.999])("refuses a price of %s", (dollars) =>
+    expect(() => openPlan(keySigner(Keypair.random()), { dollars })).toThrow("whole cents"));
+});
+
+it("writes money the way people do", () => {
+  expect([0n, 9n * DOLLAR, DOLLAR / 2n, 1234n * DOLLAR].map(money)).toEqual(["$0", "$9", "$0.50", "$1,234"]);
 });
 
 describe("months", () => {

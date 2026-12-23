@@ -60,12 +60,13 @@ export function isBusy(e: unknown): boolean {
     /queue full|retry later|\b503\b|\b429\b|fetch failed|network ?error|failed to fetch|timeout of|timed out/i.test(String(err?.message ?? e));
 }
 
+type Finished = rpc.Api.GetSuccessfulTransactionResponse | rpc.Api.GetFailedTransactionResponse;
 /**
  * Submits a signed transaction and waits for its result. Null means testnet never confirmed it.
  *
  * Sending the same signed transaction again is safe: Stellar accepts each one at most once.
  */
-export async function submit(signed: Transaction): Promise<{ hash: string; done: rpc.Api.GetSuccessfulTransactionResponse | rpc.Api.GetFailedTransactionResponse } | null> {
+export async function submit(signed: Transaction): Promise<{ hash: string; done: Finished } | null> {
   let sent = await patiently(() => server.sendTransaction(signed));
   for (let i = 0; sent.status === "TRY_AGAIN_LATER"; i++) {
     if (i >= 10) throw new Error("Testnet is too busy right now, so nothing was sent. Try again in a minute.");

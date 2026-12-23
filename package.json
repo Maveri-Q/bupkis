@@ -1,12 +1,19 @@
 {
-  "name": "bupkis",
+  "name": "bupkis-app",
   "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "package",
+    "examples/company"
+  ],
   "version": "0.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "package": "tsc -p tsconfig.package.json",
+    "example": "npm run package && node examples/company/server.mjs",
     "test": "vitest run",
     "test:contract": "cargo test",
     "test:browser": "playwright test",

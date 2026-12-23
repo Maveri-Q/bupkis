@@ -1,11 +1,12 @@
-import { Address, Asset, Operation, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
+import { Address, Operation, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deployed from "../deployed.json" with { type: "json" };
-import { NETWORK } from "../network.ts";
 import { ContractRefusal, networkTime, patiently, read, recordRefusal, send, server, type Signer } from "../stellar/client.ts";
 
 export const BILLING = deployed.billing;
-export const XLM = 10_000_000n;
-export const TOKEN = Asset.native().contractId(NETWORK.passphrase);
+/** Stellar counts money in ten-millionths. */
+export const DOLLAR = 10_000_000n;
+/** Pretend dollars, worth nothing. The billing contract takes any token: see contracts/test-dollar. */
+export const TOKEN = deployed.dollar;
 
 /** What a passkey sign-in produces, in the shape the contracts read. */
 export interface Touch { authData: Uint8Array; clientData: Uint8Array; signature: Uint8Array }
@@ -122,4 +123,10 @@ export function explain(e: unknown): string {
   return err?.message ?? "Something went wrong. Try again.";
 }
 
-export const money = (stroops: bigint) => `${(Number(stroops) / 1e7).toLocaleString("en", { maximumFractionDigits: 2 })} XLM`;
+/** "$9", or "$4.50" when there are cents. */
+export function money(amount: bigint): string {
+  const cents = amount % DOLLAR === 0n ? 0 : 2;
+  return (Number(amount) / Number(DOLLAR)).toLocaleString("en-US", {
+    style: "currency", currency: "USD", minimumFractionDigits: cents, maximumFractionDigits: cents,
+  });
+}

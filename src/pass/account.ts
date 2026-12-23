@@ -1,5 +1,5 @@
 import { Address, Operation, StrKey, TransactionBuilder, authorizeEntry, hash, rpc, xdr } from "@stellar/stellar-sdk";
-import { BILLING, TOKEN, XLM, address, call, currentVisit, i128, monthOnChain, subscriptionOf, touchVal, u32, type Plan, type Touch } from "../billing/billing.ts";
+import { BILLING, TOKEN, address, call, currentVisit, i128, monthOnChain, subscriptionOf, touchVal, u32, type Plan, type Touch } from "../billing/billing.ts";
 import deployed from "../deployed.json" with { type: "json" };
 import { NETWORK } from "../network.ts";
 import { ContractRefusal, contractErrorCode, loadAccount, patiently, practiceKey, read, send, server, type Signer } from "../stellar/client.ts";
@@ -60,8 +60,8 @@ export async function createPass(onStep: (s: string) => void): Promise<Pass> {
     ],
   }));
   if (made.value !== pass.address) throw new Error("The account opened at an unexpected address. Try again.");
-  onStep("Adding 100 XLM of test money");
-  await send(payer, call(TOKEN, "transfer", [address(payer.publicKey), address(pass.address), i128(100n * XLM)]));
+  onStep("Adding 100 pretend dollars");
+  await send(payer, call(TOKEN, "mint", [address(pass.address)]));
   return save(pass);
 }
 

@@ -193,15 +193,15 @@ export function Landing({ onStart, footer }: { onStart: () => void; footer: Reac
           <li><h3>Made for apps people open</h3><p>It suits fitness, languages, courses and small tools. It does not suit storage, insurance, or anything used without signing in.</p></li>
         </ul>
         <div className="code">
-          <h3>Three calls in the company’s app</h3>
-          <pre tabIndex={0} aria-label="Example code"><code>{`// once: a price, a month length, free months
-const plan = await createPlan(company, price, monthSecs, freeMonths);
+          <h3>What a company adds to its app</h3>
+          <pre tabIndex={0} aria-label="Example code"><code>{`// on the server, once
+const plan = await openPlan(company, { dollars: 9, freeMonths: 1 });
 
-// when the customer opens the app
-const { touch } = await openPass(PASS_ORIGIN, { kind: "visit", sub });
+// on the page, when the customer signs in
+const visit = await signIn(SIGN_IN_PAGE, sub);
 
-// refused by Stellar if they didn't come this month
-await bill(company, sub, touch);`}</code></pre>
+// on the server: Stellar refuses it if they didn't come this month
+await charge(company, plan, sub, visit);`}</code></pre>
         </div>
       </section>
 
