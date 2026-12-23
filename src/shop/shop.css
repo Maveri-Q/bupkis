@@ -67,8 +67,9 @@ nav .sound { padding: .55rem; }
 .plain li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 1rem 2rem; padding: 1.75rem 0; border-top: 1px solid var(--edge); }
 .plain li h3 { font-size: clamp(1.5rem, 2.2vw, 2rem); }
 .plain li p { color: var(--soft); font-size: 1.1875rem; max-width: 34em; }
-.code { margin-top: 3rem; padding: 2.25rem; border-radius: 2.25rem; color: #fff; background: radial-gradient(60% 45% at 25% 0, #ffffff2e, #fff0), #0b0c0e; box-shadow: inset 0 1px 0 #ffffff40, 0 2rem 3rem -1.5rem #11121466; }
-.code pre { margin-top: 1.5rem; overflow-x: auto; color: #c9ccd4; font: .9375rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; }
+.add summary { width: fit-content; margin-top: 1.5rem; cursor: pointer; list-style: none; }
+.add summary::-webkit-details-marker { display: none; }
+.add pre { margin-top: 1.25rem; padding: 2.25rem; overflow-x: auto; border-radius: 2.25rem; color: #c9ccd4; font: .9375rem/1.65 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; background: radial-gradient(60% 45% at 25% 0, #ffffff2e, #fff0), #0b0c0e; box-shadow: inset 0 1px 0 #ffffff40, 0 2rem 3rem -1.5rem #11121466; }
 .last { padding-bottom: 2.5rem; }
 .last .lead { margin: 1.5rem 0 2rem; }
 .last footer { margin-top: 8rem; }
@@ -127,7 +128,7 @@ progress::-moz-progress-bar { background: var(--ink); }
   .plain li { grid-template-columns: minmax(0, 1fr); gap: .5rem; padding: 1.35rem 0; }
   .plain li p { font-size: 1.0625rem; }
   .plain ol, .plain ul { margin-top: 1.75rem; }
-  .code { padding: 1.5rem; border-radius: 1.75rem; margin-inline: -.5rem; }
+  .add pre { padding: 1.5rem; border-radius: 1.75rem; margin-inline: -.5rem; }
   .last footer { margin-top: 4rem; }
 
   .demo .stage { position: relative; }

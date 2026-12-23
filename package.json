@@ -12,6 +12,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
+    "build:sites": "tsc && node scripts/build-sites.mjs",
     "package": "tsc -p tsconfig.package.json",
     "example": "npm run package && node examples/company/server.mjs",
     "test": "vitest run",

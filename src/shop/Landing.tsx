@@ -192,8 +192,17 @@ export function Landing({ onStart, footer }: { onStart: () => void; footer: Reac
           <li><h3>Proof behind every charge</h3><p>Each payment carries the customer’s own sign-in from that month. The money goes straight to the company, and Bupkis takes no cut.</p></li>
           <li><h3>Made for apps people open</h3><p>It suits fitness, languages, courses and small tools. It does not suit storage, insurance, or anything used without signing in.</p></li>
         </ul>
-        <div className="code">
-          <h3>What a company adds to its app</h3>
+      </section>
+
+      <section className="plain add">
+        <h2>How an app adds it</h2>
+        <ol>
+          <li><h3>Set a price</h3><p>For example, ${DOLLARS} a month with the first month free.</p></li>
+          <li><h3>People sign in with a fingerprint</h3><p>They do it when they come to use the app. There is nothing extra to remember.</p></li>
+          <li><h3>Ask for the money</h3><p>No sign-in that month, no payment.</p></li>
+        </ol>
+        <details>
+          <summary className="soft">See the code</summary>
           <pre tabIndex={0} aria-label="Example code"><code>{`// on the server, once
 const plan = await openPlan(company, { dollars: 9, freeMonths: 1 });
 
@@ -202,7 +211,7 @@ const visit = await signIn(SIGN_IN_PAGE, sub);
 
 // on the server: Stellar refuses it if they didn't come this month
 await charge(company, plan, sub, visit);`}</code></pre>
-        </div>
+        </details>
       </section>
 
       <section className="plain last">

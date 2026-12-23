@@ -82,6 +82,8 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 
 - `src/pass`: the sign-in page. `src/shop`: the opening page and the demo. `src/bridge.ts`: how the two talk.
 - `src/billing`, `src/stellar`: calls to the contracts. `src/company`: the package, built from this same code.
+- `scripts/build-sites.mjs`: builds the two websites. They need two addresses, so that the app can never ask for
+  your passkey itself.
 - `scripts/testnet-attacks.mjs`: the dishonest company. `scripts/deploy.mjs`: puts the contracts on testnet.
 - `src/machine`: the receipt printer, drawn with WebGL2 and no library. Without a graphics chip it becomes a flat picture.
 - `src/brand/font`: Instrument Sans, under the SIL Open Font License.
