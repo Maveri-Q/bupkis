@@ -67,13 +67,18 @@ async function upload(name) {
   return hash;
 }
 
-const pass = await upload("pass");
-const billing = await upload("billing");
-const deployer = await newAccount();
-const made = await send(deployer, Operation.createCustomContract({
-  address: new Address(deployer.publicKey()), wasmHash: billing, salt: randomBytes(32), constructorArgs: [],
-}));
-const id = Address.fromScVal(made).toString();
-new Contract(id); // throws if the address is malformed
-writeFileSync("src/deployed.json", JSON.stringify({ billing: id, billingCode: billing.toString("hex"), passCode: pass.toString("hex") }, null, 2) + "\n");
-console.log(`billing contract ${id}`);
+async function create(wasmHash) {
+  const deployer = await newAccount();
+  const made = await send(deployer, Operation.createCustomContract({
+    address: new Address(deployer.publicKey()), wasmHash, salt: randomBytes(32), constructorArgs: [],
+  }));
+  const id = Address.fromScVal(made).toString();
+  new Contract(id); // throws if the address is malformed
+  return id;
+}
+
+const [passCode, billingCode, dollarCode] = await Promise.all(["pass", "billing", "test_dollar"].map(upload));
+const [billing, dollar] = await Promise.all([create(billingCode), create(dollarCode)]);
+const deployed = { billing, billingCode: billingCode.toString("hex"), passCode: passCode.toString("hex"), dollar };
+writeFileSync("src/deployed.json", JSON.stringify(deployed, null, 2) + "\n");
+console.log(deployed);
