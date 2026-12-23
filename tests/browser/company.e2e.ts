@@ -9,7 +9,7 @@ test("another company can use the package: join, sign in, pay, and not twice", a
   let { win, keep, closed } = await popup(context, page, device, "Join");
   await win.getByRole("button", { name: "Make my pass" }).click();
   await expect(win.getByRole("heading", { name: "Subscribe at localhost:5310?" })).toBeVisible();
-  await expect(win.getByText("After that, $9 for each month you sign in.")).toBeVisible();
+  await expect(win.getByText("You pay $9 for each month you sign in.")).toBeVisible();
   await keep();
   await win.getByRole("button", { name: "Subscribe" }).click();
   await expect(news).toHaveText("You joined. Nothing has been charged.");

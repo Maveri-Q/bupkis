@@ -1,6 +1,7 @@
 import type { Transaction } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { server, submit } from "../../src/stellar/client.ts";
+import { explain } from "../../src/billing/billing.ts";
+import { patiently, server, submit } from "../../src/stellar/client.ts";
 
 const tx = {} as Transaction;
 /** Plays these answers in order, then keeps giving the last one. An Error is thrown. */
@@ -47,5 +48,28 @@ describe("sending on a bad network", () => {
     expect(await run()).toMatchObject({ message: expect.stringContaining("nothing happened") as string });
     answers("sendTransaction", "PENDING");
     expect(await run()).toBeNull();
+  });
+});
+
+describe("answers cut off half-way", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+  const whole = '{"jsonrpc":"2.0","id":1,"result":{"status":"healthy"}}';
+  const lost = () => new Response(new ReadableStream({ start: (c) => c.error(new TypeError("terminated")) }));
+  const half = () => new Response(whole.slice(0, 30));
+
+  it("asks again until a whole answer comes", async () => {
+    const list = [lost, half, () => new Response(whole)], fetched = vi.fn(async () => list.shift()!());
+    vi.stubGlobal("fetch", fetched);
+    const health = patiently(() => server.getHealth());
+    await vi.runAllTimersAsync();
+    expect(await health).toMatchObject({ status: "healthy" });
+    expect(fetched).toHaveBeenCalledTimes(3);
+  });
+  it.each([lost, half])("says what is wrong in plain words when none comes", async (broken) => {
+    vi.stubGlobal("fetch", async () => broken());
+    const problem = patiently(() => server.getHealth()).catch(explain);
+    await vi.runAllTimersAsync();
+    expect(await problem).toBe("Stellar is not answering. Check your internet connection, then try again.");
   });
 });

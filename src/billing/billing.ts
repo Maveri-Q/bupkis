@@ -1,6 +1,6 @@
 import { Address, Operation, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
 import deployed from "../deployed.json" with { type: "json" };
-import { ContractRefusal, networkTime, patiently, read, recordRefusal, send, server, type Signer } from "../stellar/client.ts";
+import { ContractRefusal, isBusy, networkTime, patiently, read, recordRefusal, send, server, type Signer } from "../stellar/client.ts";
 
 export const BILLING = deployed.billing;
 /** Stellar counts money in ten-millionths. */
@@ -120,6 +120,7 @@ export function explain(e: unknown): string {
   }
   const err = e as { name?: string; message?: string } | null;
   if (err?.name === "NotAllowedError") return "The fingerprint check was closed or timed out. Nothing was charged.";
+  if (isBusy(e)) return "Stellar is not answering. Check your internet connection, then try again.";
   return err?.message ?? "Something went wrong. Try again.";
 }
 

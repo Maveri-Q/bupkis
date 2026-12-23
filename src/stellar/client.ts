@@ -5,8 +5,13 @@ import {
 import { NETWORK } from "../network.ts";
 
 /** A request that gets no answer is given up and tried again, so the page can never hang on one. */
-const ANSWER_MS = 15_000;
+const ANSWER_MS = 15_000, CUT_OFF = "answer cut off";
 export const server = new rpc.Server(NETWORK.rpc, { timeout: ANSWER_MS });
+// A poor connection can cut an answer off half-way. The library hides that and passes on what is left.
+server.httpClient.interceptors.response.use((answer) => {
+  if (typeof answer.data !== "object" || answer.data === null) throw new Error(CUT_OFF);
+  return answer;
+});
 
 /** Signs a transaction for one address. The demo uses throwaway testnet keys. */
 export interface Signer {
@@ -57,7 +62,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function isBusy(e: unknown): boolean {
   const err = e as { code?: number; message?: string } | null;
   return err?.code === -32004 ||
-    /queue full|retry later|\b503\b|\b429\b|fetch failed|network ?error|failed to fetch|timeout of|timed out/i.test(String(err?.message ?? e));
+    /queue full|retry later|\b503\b|\b429\b|fetch failed|network ?error|failed to fetch|load failed|answer cut off|timeout of|timed out/i.test(String(err?.message ?? e));
 }
 
 type Finished = rpc.Api.GetSuccessfulTransactionResponse | rpc.Api.GetFailedTransactionResponse;

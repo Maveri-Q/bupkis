@@ -27,7 +27,7 @@ export function touchVal({ authData, clientData, signature }) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const isBusy = (e) => e?.code === -32004
-  || /queue full|retry later|503|429|ECONNRESET|other side closed|fetch failed|timeout of/i.test(String(e?.message ?? e));
+  || /queue full|retry later|503|429|ECONNRESET|other side closed|fetch failed|timeout of|undefined or null to object/i.test(String(e?.message ?? e));
 
 /** Testnet sometimes answers "queue full; retry later". Waits and asks again. */
 export async function patiently(fn, tries = 8) {
