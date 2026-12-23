@@ -30,10 +30,10 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   await page.getByRole("button", { name: "January: came, $9" }).click();
   await expect(page.getByRole("heading", { name: "You pay for two." })).toBeVisible();
   await page.getByRole("navigation").getByRole("button", { name: "Try it for real" }).click();
-  await expect(page.getByRole("button", { name: "Start my free month" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join Pilora" })).toBeVisible();
 
   // join: make a pass, then subscribe
-  let { win, keep, closed } = await popup(context, page, device, "Start my free month");
+  let { win, keep, closed } = await popup(context, page, device, "Join Pilora");
   await expect(win.getByText("pass.localhost:5210")).toBeVisible();
   await win.screenshot({ path: "test-results/2-make-pass.png" });
   await win.getByRole("button", { name: "Make my pass" }).click();
@@ -48,35 +48,41 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
 
   // the window was closed before the app's page heard back: joining again finds the same subscription
   await page.evaluate(() => {
-    const shop = JSON.parse(localStorage.getItem("shop")!) as Record<string, unknown>;
-    localStorage.setItem("shop", JSON.stringify({ ...shop, sub: null, user: null }));
+    const shop = JSON.parse(localStorage.getItem("demo")!) as Record<string, unknown>;
+    localStorage.setItem("demo", JSON.stringify({ ...shop, sub: null, user: null }));
   });
   await page.reload();
-  ({ win } = await popup(context, page, device, "Start my free month"));
+  ({ win } = await popup(context, page, device, "Join Pilora"));
   await win.close();
   await expect(news).toContainText("You closed the sign-in window");
-  ({ win, closed } = await popup(context, page, device, "Start my free month"));
+  ({ win, closed } = await popup(context, page, device, "Join Pilora"));
   await win.getByRole("button", { name: "Subscribe" }).click();
   await expect(news).toContainText("You joined");
   await closed;
 
-  // free month: sign in
+  // the first month already shows both sides: no sign-in takes nothing, a sign-in pays
+  await enoughTime(page, 75);
+  await expect(page.getByRole("heading", { name: "You haven’t signed in this month" })).toBeVisible();
+  await page.getByRole("button", { name: "Charge without a sign-in" }).click();
+  await expect(news).toContainText("Refused. That signature was not made with your fingerprint key.");
+  expect(await failedOnStellar()).toContain('secp256r1');
+  await expect(page.getByText("Your pass holds $100")).toBeVisible();
   ({ win, closed } = await popup(context, page, device, "Sign in to Pilora"));
   await win.getByRole("button", { name: "Sign in" }).click();
-  await expect(news).toContainText("This month is free");
+  await expect(news).toContainText("$9 went to Pilora");
   await closed;
-
-  await expect(page.getByText("Your pass holds $100")).toBeVisible();
+  await expect(page.getByText("Your pass holds $91")).toBeVisible();
+  await expect(page.getByText("It has earned $9")).toBeVisible();
 
   // a new month, and nobody came
-  await expect(page.getByRole("heading", { name: "You haven’t come yet" })).toBeVisible({ timeout: 130_000 });
+  await expect(page.getByRole("heading", { name: "You haven’t signed in this month" })).toBeVisible({ timeout: 130_000 });
   await page.getByRole("button", { name: "Charge without a sign-in" }).click();
   await expect(news).toContainText("Refused. That signature was not made with your fingerprint key.");
   expect(await failedOnStellar()).toContain('secp256r1');
   await page.getByRole("button", { name: "Reuse your last sign-in" }).click();
   await expect(news).toContainText("Refused. That sign-in was not made by you, for this month.");
   expect(await failedOnStellar()).toContain('"contract":11');
-  await expect(page.getByText("Your pass holds $100")).toBeVisible();
+  await expect(page.getByText("Your pass holds $91")).toBeVisible();
   await page.screenshot({ path: "test-results/4-refused.png", fullPage: true });
 
   // they come back, early enough in a month to pay for it and then be asked twice
@@ -87,10 +93,10 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   await win.getByRole("button", { name: "Sign in" }).click();
   await expect(news).toContainText("$9 went to Pilora");
   await closed;
-  await expect(page.getByText("Your pass holds $91")).toBeVisible();
+  await expect(page.getByText("Your pass holds $82")).toBeVisible();
 
   // a sign-in window left open must not keep showing that this month costs nothing
-  const sub = await page.evaluate(() => (JSON.parse(localStorage.getItem("shop")!) as { sub: number }).sub);
+  const sub = await page.evaluate(() => (JSON.parse(localStorage.getItem("demo")!) as { sub: number }).sub);
   const left = await context.newPage();
   await left.goto(`http://pass.localhost:5210/pass/?ask=visit&id=${sub}&from=http://localhost:5210`);
   await expect(left.getByText("already settled")).toBeVisible();
@@ -108,7 +114,7 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   const mine = await context.newPage();
   await device.plugInto(mine);
   await mine.goto("http://pass.localhost:5210/pass/");
-  await expect(mine.getByRole("heading", { name: "$91 in your pass" })).toBeVisible();
+  await expect(mine.getByRole("heading", { name: "$82 in your pass" })).toBeVisible();
   await mine.screenshot({ path: "test-results/6-pass.png" });
   await mine.getByRole("button", { name: "Cancel subscription" }).click();
   await expect(mine.getByText("Cancelled.")).toBeVisible();

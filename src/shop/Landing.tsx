@@ -182,6 +182,7 @@ export function Landing({ onStart, footer }: { onStart: () => void; footer: Reac
           <li><h3>Stellar makes a new stamp</h3><p>It is random and did not exist before, so nobody can sign for a month early.</p></li>
           <li><h3>You sign in, or you don’t</h3><p>Your fingerprint signs this month’s stamp. You do it to open the app, not to pay a bill.</p></li>
           <li><h3>The app asks for the money</h3><p>With your sign-in, the month is paid. Without it, or with an old one, Stellar refuses the charge.</p></li>
+          <li><h3>Free trials work the same way</h3><p>Forget one, and it never turns into a charge. The first paid month needs your sign-in too.</p></li>
         </ol>
       </section>
 
@@ -216,7 +217,7 @@ await charge(company, plan, sub, visit);`}</code></pre>
 
       <section className="plain last">
         <h2>Forget on purpose.</h2>
-        <p className="lead">Start a free month of {APP}, then stay away. Every charge it tries is sent to Stellar for real, with pretend money. It takes about five minutes.</p>
+        <p className="lead">Join {APP}, then let it try to charge you. Every charge is sent to Stellar for real, with pretend money. It takes about three minutes.</p>
         <button type="button" className="dark" onClick={onStart}>Try it for real</button>
         {footer}
       </section>

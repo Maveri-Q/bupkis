@@ -28,7 +28,6 @@ const WELCOME = receipt("New", "None", "None yet", NOTHING, "Nothing to pay unti
 
 function receiptFor(mark: Mark, when: string): Receipt {
   if (mark.kind === "paid") return receipt(when, "Found", "Paid", money(PRICE), "You showed up, so it’s fair.", mark.hash);
-  if (mark.kind === "free") return receipt(when, "Found", "Free", NOTHING, "Your free month. Nothing to pay.", mark.hash);
   return receipt(when, "None", "Refused", NOTHING, "You never showed up. Nothing to pay.");
 }
 
@@ -61,7 +60,7 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
 
   const joined = shop.sub !== null, active = joined && !shop.cancelled;
   const mark = shop.marks.find((m) => m.month === now.month);
-  const signedIn = mark?.kind === "paid" || mark?.kind === "free";
+  const signedIn = mark?.kind === "paid";
   const earned = shop.marks.filter((m) => m.kind === "paid").length;
   const monthName = (month: number) => `Month ${month - (joined ? shop.joinedMonth : month) + 1}`;
   const timeLeft = `${Math.floor(now.secondsLeft / 60)}:${String(now.secondsLeft % 60).padStart(2, "0")}`;
@@ -132,10 +131,10 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
     setBusy(SETTLING);
     setFlash(["Fingerprint found", "Settling"]);
     const { hash, amount, month } = await settle(shop.sub!, shop.plan, touch);
-    const settled: Mark = { month, kind: amount > 0n ? "paid" : "free", hash };
+    const settled: Mark = { month, kind: "paid", hash };
     setShop({ ...shop, last: touch, marks: addMark(shop.marks, settled) });
-    say({ tone: "good", words: amount > 0n ? `You showed up, so ${money(amount)} went to ${APP}.` : "You showed up. This month is free.", hash });
-    show("Fingerprint found", amount > 0n ? `Paid ${money(amount)}` : "Free", receiptFor(settled, monthName(month)), true);
+    say({ tone: "good", words: `You showed up, so ${money(amount)} went to ${APP}.`, hash });
+    show("Fingerprint found", `Paid ${money(amount)}`, receiptFor(settled, monthName(month)), true);
   });
   const cancelNow = () => withPass(async () => {
     await openPass(PASS_ORIGIN, { kind: "cancel", sub: shop.sub! });
@@ -175,13 +174,12 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
   };
 
   const [task, detail] = !clock ? [`Opening ${APP}`, "Reading it from the Stellar test network."]
-    : !joined ? ["Start your free month", `${APP} is a made-up app with ten-minute Pilates classes. ${money(PRICE)} for each month you use it.`]
+    : !joined ? [`Join ${APP} for ${money(PRICE)} a month`, "It is a made-up app with ten-minute Pilates classes. Joining costs nothing. You only pay for a month if you sign in."]
       : shop.cancelled ? ["You cancelled", `${APP} can still try to charge you. See what happens.`]
-        : signedIn ? ["Now forget about it", `You showed up this month. Wait for the next one, and don’t sign in.`]
-          : mark?.kind === "refused" ? ["Refused", "Sign in when you want to see a fair charge."]
-            : now.month === shop.joinedMonth ? ["This month is free", `Sign in to use ${APP}. Or stay away, and see if it can charge you.`]
-              : ["You haven’t come yet", `It is a new month and you have not signed in. Let ${APP} try to take the money.`];
-  const forgot = active && !signedIn && mark?.kind !== "refused" && now.month !== shop.joinedMonth;
+        : signedIn ? [`You paid ${money(PRICE)}`, `You signed in, so it was fair. To go further, wait for the next month and let ${APP} reuse your old sign-in.`]
+          : mark?.kind === "refused" ? ["Refused", `Now sign in, and see a fair ${money(PRICE)} charge.`]
+            : ["You haven’t signed in this month", `Let ${APP} try to take the money.`];
+  const forgot = active && !signedIn && mark?.kind !== "refused";
   const mainAction = !joined || shop.cancelled ? joinNow : signIn;
   const stuck = !!busy || !clock;
 
@@ -199,7 +197,7 @@ export function Demo({ shop, setShop, footer }: { shop: Saved; setShop: (s: Save
           <div className="sides">
             <section>
               <h2>You</h2>
-              {(!joined || shop.cancelled) && <button type="button" className="dark" disabled={stuck} onClick={joinNow}>{joined ? "Join again" : "Start my free month"}</button>}
+              {(!joined || shop.cancelled) && <button type="button" className="dark" disabled={stuck} onClick={joinNow}>{joined ? "Join again" : `Join ${APP}`}</button>}
               {active && !signedIn && <button type="button" className={forgot ? "soft" : "dark"} disabled={stuck} onClick={signIn}>Sign in to {APP}</button>}
               {active && signedIn && <p>You are in. Lie back, knees up, and breathe out slowly.</p>}
               {active && <button type="button" className="text" disabled={stuck} onClick={cancelNow}>Cancel subscription</button>}
@@ -233,9 +231,9 @@ function Months({ month, timeLeft, share, joinedMonth, marks }: { month: number;
       <progress value={share} aria-hidden="true" />
       <ol>
         {Array.from({ length: 7 }, (_, i) => first + i).map((m) => {
-          const mark = marks.find((x) => x.month === m), came = mark?.kind === "paid" || mark?.kind === "free";
+          const mark = marks.find((x) => x.month === m), came = mark?.kind === "paid";
           const state = came ? "came" : mark ? "refused" : m < month ? "away" : "ahead";
-          const words = { came: mark?.kind === "paid" ? money(PRICE) : "Free", refused: "Refused", away: NOTHING, ahead: "" }[state];
+          const words = { came: money(PRICE), refused: "Refused", away: NOTHING, ahead: "" }[state];
           return (
             <li key={m} className={state} aria-current={m === month ? "true" : undefined} aria-label={`Month ${m - base + 1}: ${words || "not over yet"}`}>
               <span className="dot">{came ? <svg viewBox="-50 -50 100 100" aria-hidden="true"><path d={FINGERPRINT} /></svg> : m - base + 1}</span>

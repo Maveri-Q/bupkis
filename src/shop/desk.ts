@@ -8,12 +8,14 @@ import { DOLLARS } from "./example.ts";
 export const PRICE = BigInt(DOLLARS) * DOLLAR;
 /** A demo month is two minutes, so nobody has to wait for a real one. */
 export const MONTH_SECS = 120;
-const TRIAL_MONTHS = 1;
+
+/** The first month counts, so a visitor sees a real payment without waiting for the next one. */
+const NO_TRIAL = 0;
 
 /** The made-up company behind the example app: a throwaway testnet account kept in this browser. The contracts call it the seller. */
 export const seller = () => practiceKey("seller");
 
-export const openShop = async () => createPlan(await seller(), PRICE, MONTH_SECS, TRIAL_MONTHS);
+export const openShop = async () => createPlan(await seller(), PRICE, MONTH_SECS, NO_TRIAL);
 
 export const charge = async (sub: number, plan: number, touch: Touch) => companyCharge(await seller(), sub, plan, touch);
 
@@ -43,7 +45,7 @@ export async function fakeVisit(sub: number, plan: number): Promise<Touch> {
 export const recordRefused = async (shop: { sub: number; plan: number; user: string }, touch: Touch) =>
   recordRefusedBill(await seller(), shop.sub, shop.plan, shop.user, touch);
 
-export type Mark = { month: number; kind: "paid" | "free"; hash: string } | { month: number; kind: "refused" };
+export type Mark = { month: number; kind: "paid"; hash: string } | { month: number; kind: "refused" };
 /** What the demo remembers between visits. */
 export interface Saved {
   plan: number;
@@ -56,7 +58,7 @@ export interface Saved {
   marks: Mark[];
 }
 
-const STORE = "shop";
+const STORE = "demo";
 export function savedShop(): Saved | null {
   try {
     return JSON.parse(localStorage.getItem(STORE) ?? "null", (_k, v: unknown) =>

@@ -119,8 +119,8 @@ function Request({ pass }: { pass: Pass }) {
         <Reader on={!!job.step} />
         <h1>Subscribe at {host}?</h1>
         <ul className="terms">
-          {trial > 0 && <li>{trial === 1 ? "The first month is free." : `The first ${trial} months are free.`} It never turns into a charge unless you come back.</li>}
-          <li>After that, <b>{price}</b> for each month you sign in. Months you stay away cost nothing.</li>
+          {trial > 0 && <li>{trial === 1 ? "The first month is free." : `The first ${trial} months are free.`} It never turns into a charge unless you sign in again.</li>}
+          <li>{trial > 0 ? "After that, you" : "You"} pay <b>{price}</b> for each month you sign in. Months you stay away cost nothing.</li>
           <li>The price stays the same, and they can never take more than {money(facts.plan.price * CEILING_MONTHS)} in total.</li>
           <li>You can cancel here at any time.</li>
         </ul>

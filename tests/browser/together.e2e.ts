@@ -26,20 +26,20 @@ test("people who open and join at the same moment all get in", async ({ browser,
     return { context, page: await context.newPage(), device: new Device() };
   }));
   const saved = (key: "plan" | "sub") => Promise.all(people.map(({ page }) =>
-    page.evaluate((k) => (JSON.parse(localStorage.getItem("shop")!) as Record<string, number>)[k], key)));
+    page.evaluate((k) => (JSON.parse(localStorage.getItem("demo")!) as Record<string, number>)[k], key)));
 
   waiting = [];
   await Promise.all(people.map(async ({ page }) => {
     await page.goto("/");
     await page.getByRole("navigation").getByRole("button", { name: "Try it for real" }).click();
-    await expect(page.getByRole("button", { name: "Start my free month" })).toBeEnabled({ timeout: 150_000 });
+    await expect(page.getByRole("button", { name: "Join Pilora" })).toBeEnabled({ timeout: 150_000 });
   }));
   expect(new Set(await saved("plan")).size).toBe(PEOPLE);
   expect(sent).toBeGreaterThan(PEOPLE); // they really did collide
 
   waiting = null;
   const windows = await Promise.all(people.map(async ({ context, page, device }) => {
-    const { win, closed } = await popup(context, page, device, "Start my free month");
+    const { win, closed } = await popup(context, page, device, "Join Pilora");
     await win.getByRole("button", { name: "Make my pass" }).click();
     await expect(win.getByRole("button", { name: "Subscribe" })).toBeVisible();
     return { win, closed };

@@ -5,7 +5,7 @@ test("a payment that arrives after its month has ended takes nothing, and says s
   const device = new Device(), news = page.locator(".notes p:not(.older):not(.busy)");
   await page.goto("/");
   await page.getByRole("navigation").getByRole("button", { name: "Try it for real" }).click();
-  let { win, keep, closed } = await popup(context, page, device, "Start my free month");
+  let { win, keep, closed } = await popup(context, page, device, "Join Pilora");
   await win.getByRole("button", { name: "Make my pass" }).click();
   const subscribe = win.getByRole("button", { name: "Subscribe" });
   await expect(subscribe).toBeVisible();
