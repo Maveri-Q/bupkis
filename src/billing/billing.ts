@@ -56,9 +56,9 @@ export async function currentVisit(payer: Signer, subId: number, planId: number)
   }
 }
 
-/** Asks for this month's money. Anyone may send it: the contract checks the visit, not the sender. */
+/** Asks for this month's money, once. Anyone may send it: the contract checks the visit, not the sender. */
 export const bill = (payer: Signer, subId: number, touch: Touch) =>
-  send<bigint>(payer, billing("bill", u32(subId), touchVal(touch)));
+  send<bigint>(payer, billing("bill", u32(subId), touchVal(touch)), 1);
 
 /** Puts a refused charge on public record. The reads cover every record `bill` looks at. */
 export const recordRefusedBill = (payer: Signer, subId: number, plan: number, user: string, touch: Touch) =>
@@ -100,11 +100,11 @@ const WORDS: Record<number, string> = {
   [ERR.PriceChanged]: "The price changed while you were looking. Check the new price and try again.",
   [ERR.NotOpened]: "Nobody has signed in this month, so there is nothing to charge for.",
   [ERR.AlreadyBilled]: "This month has already been settled. It cannot be charged twice.",
-  [ERR.OverCeiling]: "That would go over the most the customer agreed to pay.",
+  [ERR.OverCeiling]: "That would go over the most you agreed to pay.",
   [ERR.AlreadySubscribed]: "This pass already has this subscription.",
-  [ERR.Cancelled]: "The customer has cancelled.",
-  [ERR.NotThisRequest]: "That sign-in was not made for this customer, this month.",
-  [ERR.WrongSite]: "That sign-in was not made on the customer's own sign-in page.",
+  [ERR.Cancelled]: "You have cancelled.",
+  [ERR.NotThisRequest]: "That sign-in was not made by you, for this month.",
+  [ERR.WrongSite]: "That sign-in was not made on your own sign-in page.",
   [ERR.NoTouch]: "Nobody touched the device for that sign-in.",
 };
 
@@ -113,7 +113,7 @@ export function explain(e: unknown): string {
   if (e instanceof ContractRefusal) {
     const words = e.code === null ? undefined : WORDS[e.code];
     if (words) return words;
-    if (/Error\(Crypto/.test(e.message)) return "That signature was not made with the customer's fingerprint key.";
+    if (/Error\(Crypto/.test(e.message)) return "That signature was not made with your fingerprint key.";
     if (/Error\(Auth/.test(e.message)) return "The account did not approve this.";
     return "The contract refused this.";
   }

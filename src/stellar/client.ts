@@ -4,7 +4,9 @@ import {
 } from "@stellar/stellar-sdk";
 import { NETWORK } from "../network.ts";
 
-export const server = new rpc.Server(NETWORK.rpc);
+/** A request that gets no answer is given up and tried again, so the page can never hang on one. */
+const ANSWER_MS = 15_000;
+export const server = new rpc.Server(NETWORK.rpc, { timeout: ANSWER_MS });
 
 /** Signs a transaction for one address. The demo uses throwaway testnet keys. */
 export interface Signer {
@@ -31,6 +33,15 @@ export class ContractRefusal extends Error {
   }
 }
 
+/** Stellar ran the transaction and it failed, so nothing in it happened. */
+export class TransactionFailed extends Error {
+  readonly hash: string;
+  constructor(hash: string) {
+    super("Stellar did not accept this, so nothing was charged or changed. Try again.");
+    this.hash = hash;
+  }
+}
+
 export class FeeTooHigh extends Error {}
 
 export class NoTestMoney extends Error {
@@ -46,7 +57,30 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export function isBusy(e: unknown): boolean {
   const err = e as { code?: number; message?: string } | null;
   return err?.code === -32004 ||
-    /queue full|retry later|\b503\b|\b429\b|fetch failed|network ?error|failed to fetch/i.test(String(err?.message ?? e));
+    /queue full|retry later|\b503\b|\b429\b|fetch failed|network ?error|failed to fetch|timeout of|timed out/i.test(String(err?.message ?? e));
+}
+
+/**
+ * Submits a signed transaction and waits for its result. Null means testnet never confirmed it.
+ *
+ * Sending the same signed transaction again is safe: Stellar accepts each one at most once.
+ */
+export async function submit(signed: Transaction): Promise<{ hash: string; done: rpc.Api.GetSuccessfulTransactionResponse | rpc.Api.GetFailedTransactionResponse } | null> {
+  let sent = await patiently(() => server.sendTransaction(signed));
+  for (let i = 0; sent.status === "TRY_AGAIN_LATER"; i++) {
+    if (i >= 10) throw new Error("Testnet is too busy right now, so nothing was sent. Try again in a minute.");
+    await sleep(2000);
+    sent = await patiently(() => server.sendTransaction(signed));
+  }
+  // An ERROR after a lost answer can mean the first try got in, so it is looked up before giving up.
+  const looks = sent.status === "ERROR" ? 3 : 40;
+  for (let i = 0; i < looks; i++) {
+    const done = await patiently(() => server.getTransaction(sent.hash));
+    if (done.status !== "NOT_FOUND") return { hash: sent.hash, done };
+    await sleep(1000);
+  }
+  if (sent.status === "ERROR") throw new Error("The network refused the transaction, so nothing happened. Try again.");
+  return null;
 }
 
 /** Runs a network call, waiting and trying again while testnet says it is busy. */
@@ -101,7 +135,7 @@ export async function fundWithFriendbot(publicKey: string): Promise<void> {
   let last = "";
   for (let i = 0; i < 3; i++) {
     try {
-      const r = await fetch(`${NETWORK.friendbot}/?addr=${encodeURIComponent(publicKey)}`);
+      const r = await fetch(`${NETWORK.friendbot}/?addr=${encodeURIComponent(publicKey)}`, { signal: AbortSignal.timeout(2 * ANSWER_MS) });
       if (r.ok) {
         await loadAccount(publicKey);
         return;
@@ -149,9 +183,26 @@ export interface Sent<T = unknown> {
   raw: xdr.ScVal | undefined;
 }
 
-/** Simulates, signs, submits and waits for one operation. */
-export async function send<T = unknown>(signer: Signer, op: xdr.Operation): Promise<Sent<T>> {
+/**
+ * Simulates, signs, submits and waits for one operation.
+ *
+ * Two people who join in the same few seconds are given the same next number, and only one can have it.
+ * The other's transaction fails and changes nothing, so it is simulated again and resent. Pass `tries: 1`
+ * for anything that must not be sent twice.
+ */
+export async function send<T = unknown>(signer: Signer, op: xdr.Operation, tries = 6): Promise<Sent<T>> {
   if (!(await accountExists(signer.publicKey))) throw new NoTestMoney();
+  for (let left = tries - 1; ; left--) {
+    try {
+      return await sendOnce<T>(signer, op);
+    } catch (e) {
+      if (left <= 0 || !(e instanceof TransactionFailed)) throw e;
+      await sleep(500 + Math.random() * 4000); // apart, so the same people do not collide again
+    }
+  }
+}
+
+async function sendOnce<T>(signer: Signer, op: xdr.Operation): Promise<Sent<T>> {
   const tx = await draft(signer.publicKey, op);
   const sim = await patiently(() => server.simulateTransaction(tx));
   if (rpc.Api.isSimulationError(sim)) {
@@ -161,15 +212,12 @@ export async function send<T = unknown>(signer: Signer, op: xdr.Operation): Prom
     throw new FeeTooHigh("Testnet asked for a fee larger than one transaction can carry.");
   }
   const signed = await signer.sign(rpc.assembleTransaction(tx, sim).build());
-  const sent = await patiently(() => server.sendTransaction(signed));
-  if (sent.status === "ERROR") throw new Error("The network refused the transaction.");
-  const done = await server.pollTransaction(sent.hash, { attempts: 40, sleepStrategy: () => 1000 });
-  if (done.status === "NOT_FOUND") {
-    throw new Error("Testnet has not confirmed this yet. It may still go through, so reload before trying again.");
-  }
-  if (done.status !== "SUCCESS") throw new Error(`The transaction ${sent.hash} did not succeed.`);
+  const result = await submit(signed);
+  if (!result) throw new Error("Testnet has not confirmed this yet. It may still go through, so reload before trying again.");
+  const { hash, done } = result;
+  if (done.status !== "SUCCESS") throw new TransactionFailed(hash);
   return {
-    hash: sent.hash,
+    hash,
     fee: BigInt(done.resultXdr.feeCharged),
     value: (done.returnValue ? scValToNative(done.returnValue) : undefined) as T,
     raw: done.returnValue,
@@ -201,11 +249,8 @@ export async function recordRefusal(signer: Signer, op: xdr.Operation, reads: xd
     .build();
   const tx = new TransactionBuilder(await loadAccount(signer.publicKey), { fee: String(REFUSAL.fee + 1000), networkPassphrase: NETWORK.passphrase })
     .addOperation(op).setTimebounds(0, now + SIGN_SECS).setSorobanData(data).build();
-  const signed = await signer.sign(tx);
-  const sent = await patiently(() => server.sendTransaction(signed));
-  if (sent.status === "ERROR") return null;
-  const done = await server.pollTransaction(sent.hash, { attempts: 40, sleepStrategy: () => 1000 });
-  return done.status === "NOT_FOUND" ? null : { hash: sent.hash, refused: done.status === "FAILED" };
+  const result = await submit(await signer.sign(tx)).catch(() => null);
+  return result && { hash: result.hash, refused: result.done.status === "FAILED" };
 }
 /** Comfortably more than one `bill` uses, so a refusal is never just a shortage of resources. */
 const REFUSAL = { instructions: 20_000_000, readBytes: 100_000, fee: 10_000_000 };

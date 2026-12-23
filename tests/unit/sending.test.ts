@@ -1,0 +1,51 @@
+import type { Transaction } from "@stellar/stellar-sdk";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { server, submit } from "../../src/stellar/client.ts";
+
+const tx = {} as Transaction;
+/** Plays these answers in order, then keeps giving the last one. An Error is thrown. */
+function answers(method: "sendTransaction" | "getTransaction", ...list: (string | Error)[]) {
+  let i = 0;
+  return vi.spyOn(server, method).mockImplementation((async () => {
+    const a = list[Math.min(i++, list.length - 1)]!;
+    if (a instanceof Error) throw a;
+    return { status: a, hash: "h" };
+  }) as never);
+}
+/** Runs it without really waiting. */
+async function run() {
+  const result = submit(tx).catch((e: Error) => e);
+  await vi.runAllTimersAsync();
+  return result;
+}
+
+describe("sending on a bad network", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("sends again when testnet says to try later", async () => {
+    const send = answers("sendTransaction", "TRY_AGAIN_LATER", "TRY_AGAIN_LATER", "PENDING");
+    answers("getTransaction", "NOT_FOUND", "SUCCESS");
+    expect(await run()).toMatchObject({ hash: "h", done: { status: "SUCCESS" } });
+    expect(send).toHaveBeenCalledTimes(3);
+  });
+  it("tries again when an answer never comes, also while waiting for the result", async () => {
+    answers("sendTransaction", new Error("timeout of 15000ms exceeded"), "DUPLICATE");
+    answers("getTransaction", new Error("Failed to fetch"), "SUCCESS");
+    expect(await run()).toMatchObject({ done: { status: "SUCCESS" } });
+  });
+  it("finds a payment that got in although its answer was lost", async () => {
+    answers("sendTransaction", new Error("timeout of 15000ms exceeded"), "ERROR");
+    answers("getTransaction", "SUCCESS");
+    expect(await run()).toMatchObject({ done: { status: "SUCCESS" } });
+  });
+  it("says so when nothing was sent, and never claims to know when it does not", async () => {
+    answers("sendTransaction", "TRY_AGAIN_LATER");
+    expect(await run()).toMatchObject({ message: expect.stringContaining("nothing was sent") as string });
+    answers("sendTransaction", "ERROR");
+    answers("getTransaction", "NOT_FOUND");
+    expect(await run()).toMatchObject({ message: expect.stringContaining("nothing happened") as string });
+    answers("sendTransaction", "PENDING");
+    expect(await run()).toBeNull();
+  });
+});
