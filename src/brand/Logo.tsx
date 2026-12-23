@@ -1,16 +1,18 @@
-/** The name in stamp lettering. The dot on the "i" is an empty stamp box: nobody came, so no charge. */
+/**
+ * A fingertip that is also a receipt: the bottom edge is torn off, and the ridges close around a zero.
+ * No fingerprint, nothing to pay. The same drawing is in public/icon.svg.
+ */
 export function Logo() {
   return (
-    <svg className="logo" viewBox="0 0 242 88" role="img" aria-label="Bupkis">
-      <g fill="none" stroke="currentColor" strokeWidth="10.5">
-        <path d="M4 13.5H29a11.4 11.4 0 0 1 0 22.8H14M29 36.3h3a11.4 11.4 0 0 1 0 22.7H4M14 13.5V59" />
-        <path d="M50 33.5H60V47a11.5 11.5 0 0 0 23 0V28.25M74 33.5H83V59H91" />
-        <path d="M95 33.5H105V83M95 82.5H115M105 46.2a12.8 12.8 0 1 1 0 .1" />
-        <path d="M136 13.5H146V64.2M137 59H156M173 34L148 49M156 44L172 59M163 33.5H178M163 59H180" />
-        <path d="M184 33.5H194V59M184 59H204" />
-        <path d="M234.5 42.5c-1.2-5.8-5.3-9-11.5-9-6 0-10 2.3-10 6.4 0 8.8 22 3.7 22 12.7 0 4.2-4.6 6.4-11 6.4-7 0-11.5-3.2-12.7-9.2" />
-      </g>
-      <rect x="187.5" y="7.5" width="13" height="13" rx="1.5" fill="none" stroke="currentColor" strokeWidth="4.5" transform="rotate(-12 194 14)" />
-    </svg>
+    <span className="logo">
+      <svg viewBox="0 0 52 62" aria-hidden="true">
+        <path d="M0 62V26a26 26 0 0 1 52 0V62L46.800 56 41.600 62 36.400 56 31.200 62 26 56 20.800 62 15.600 56 10.400 62 5.200 56Z" fill="currentColor" />
+        <g fill="none" stroke="var(--paper, #fff)" strokeWidth="3.500" strokeLinecap="round">
+          <path d="M9.500 46V26.500c0-5.700 2.800-10.400 7-13.400M23 10.300c10.300-1.500 19.500 6 19.500 16.200V46" />
+          <rect x="18" y="18.500" width="16" height="28" rx="8" />
+        </g>
+      </svg>
+      Bupkis
+    </span>
   );
 }

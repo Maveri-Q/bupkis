@@ -12,7 +12,7 @@ const contentPolicy: Plugin = {
     attrs: {
       "http-equiv": "Content-Security-Policy",
       content: [
-        "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:",
+        "default-src 'none'", "script-src 'self'", "style-src 'self'", "img-src 'self' data:", "font-src 'self'",
         `connect-src ${NETWORK.rpc} ${NETWORK.friendbot}`, "base-uri 'none'", "form-action 'none'",
       ].join("; "),
     },

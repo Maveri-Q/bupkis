@@ -1,0 +1,26 @@
+/* Shared by every page: one font, near-black on near-white, and one blue that only means "your fingerprint". */
+@font-face { font-family: "Instrument Sans"; src: url("./font/instrument-sans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+:root {
+  --ink: #111214; --soft: #62656c; --blue: #2b3bff; --page: #f7f7f8; --edge: #1112141a;
+  --font: "Instrument Sans", "Segoe UI Variable Text", system-ui, sans-serif;
+  color: var(--ink); background: var(--page); font: 450 1.0625rem/1.5 var(--font); -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+body, h1, h2, h3, p, ol, ul, pre { margin: 0; }
+ol, ul { padding: 0; list-style: none; }
+h1, h2, h3 { font-weight: 500; text-wrap: balance; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: .06em; }
+:focus-visible { outline: 2.5px solid var(--blue); outline-offset: 3px; }
+
+.logo { display: inline-flex; align-items: center; gap: .6rem; font-size: 1.5rem; font-weight: 600; letter-spacing: -.045em; line-height: 1; }
+.logo svg { height: 1.95rem; width: auto; }
+
+button { font: 550 1.0625rem/1.1 var(--font); letter-spacing: -.015em; color: inherit; cursor: pointer; }
+.soft, .dark { padding: 1.1rem 1.6rem; border: 0; border-radius: 99px; transition: transform .3s cubic-bezier(.2, 1.5, .4, 1), opacity .25s; }
+.soft { background: linear-gradient(#fff, #f3f4f5); box-shadow: inset 0 0 0 1px #fff, 0 0 0 1px #11121417, 0 1px 2px #1112141f, 0 .9rem 1.5rem -.8rem #11121440; }
+.dark { color: #fff; background: radial-gradient(80% 60% at 50% 0, #ffffff57, #fff0 70%), linear-gradient(#3b3d43, #0c0d0f 58%); box-shadow: inset 0 1px 0 #ffffff66, inset 0 0 0 1px #0009, 0 1.1rem 1.6rem -.8rem #11121480; }
+:is(.soft, .dark):hover { transform: translateY(-2px); }
+:is(.soft, .dark):active { transform: scale(.97); transition-duration: .08s; }
+:is(.soft, .dark):disabled { opacity: .4; transform: none; cursor: default; }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
