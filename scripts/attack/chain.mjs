@@ -30,7 +30,7 @@ const isBusy = (e) => e?.code === -32004
   || /queue full|retry later|503|429|ECONNRESET|other side closed|fetch failed|timeout of/i.test(String(e?.message ?? e));
 
 /** Testnet sometimes answers "queue full; retry later". Waits and asks again. */
-async function patiently(fn, tries = 8) {
+export async function patiently(fn, tries = 8) {
   for (let i = 0; ; i++) {
     try {
       return await fn();
@@ -90,7 +90,7 @@ async function feeBumped(source, op, sim) {
   return TransactionBuilder.buildFeeBumpTransaction(source, BASE_FEE, inner, NET);
 }
 
-const finish = (hash) => server.pollTransaction(hash, { attempts: 40, sleepStrategy: () => 1000 });
+const finish = (hash) => patiently(() => server.pollTransaction(hash, { attempts: 40, sleepStrategy: () => 1000 }));
 /** What each kind of call really cost. */
 export const fees = {};
 
@@ -149,7 +149,7 @@ export async function callAs(payer, contract, fn, args, sign, { send = true } = 
 
 /** The words the network logged for a failed transaction. */
 export async function failureLog(hash) {
-  const tx = await server.getTransaction(hash);
+  const tx = await patiently(() => server.getTransaction(hash));
   const words = (tx.diagnosticEventsXdr ?? []).map((d) => {
     try { return scValToNative(d.event.body.v0.data); } catch { return ""; }
   });

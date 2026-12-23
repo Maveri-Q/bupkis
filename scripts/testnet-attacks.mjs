@@ -7,7 +7,7 @@ import http from "node:http";
 import { chromium } from "@playwright/test";
 import { Address, Operation, xdr } from "@stellar/stellar-sdk";
 import {
-  address, bytes, callAs, failureLog, fees, i128, invoke, newAccount, sendAnyway, server, simulate, submit,
+  address, bytes, callAs, failureLog, fees, i128, invoke, newAccount, patiently, sendAnyway, server, simulate, submit,
   touchVal, u32, u64, xlm,
 } from "./attack/chain.mjs";
 import { PASS_HOST, PASS_SITE, forge, makeKey, person, plugInReader, sha256, touch } from "./attack/people.mjs";
@@ -42,7 +42,8 @@ const companyKey = generateKeyPairSync("ec", { namedCurve: "P-256" });
 async function upload(name, payer) {
   const wasm = readFileSync(`${WASM_DIR}/${name}.wasm`), hash = sha256(wasm);
   const key = xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash }));
-  if (!(await server.getLedgerEntries(key)).entries.length) await submit(payer, Operation.uploadContractWasm({ wasm }));
+  const known = await patiently(() => server.getLedgerEntries(key));
+  if (!known.entries.length) await submit(payer, Operation.uploadContractWasm({ wasm }));
   return hash;
 }
 async function create(wasmHash, constructorArgs = []) {
@@ -68,7 +69,7 @@ const FIRST = { plan: 0, price: 9n * DOLLAR }, SECOND = { plan: 1, price: 5n * D
 await openPlan(seller, FIRST.price);
 await openPlan(otherSeller, SECOND.price);
 
-const untilLedger = (await server.getLatestLedger()).sequence + 20_000;
+const untilLedger = (await patiently(() => server.getLatestLedger())).sequence + 20_000;
 const subscribe = (payer, who, { plan, price }, sign) =>
   callAs(payer, billing, "subscribe", [address(who), u32(plan), i128(price), i128(50n * DOLLAR), u32(untilLedger)], sign);
 const cancel = (payer, sub, sign) => callAs(payer, billing, "cancel", [u32(sub)], sign);
