@@ -92,9 +92,9 @@ const finish = (hash) => patiently(() => server.pollTransaction(hash, { attempts
 /** What each kind of call really cost. */
 export const fees = {};
 
-/** Sends a call for real and waits for it to succeed. */
-export async function submit(source, op) {
-  const draft = await build(source, op);
+/** Sends a call for real and waits for it to succeed. `data` names the records, for work that is not a call. */
+export async function submit(source, op, data) {
+  const draft = await build(source, op, { data });
   const sim = await patiently(() => server.simulateTransaction(draft));
   if (rpc.Api.isSimulationError(sim)) throw new Error(`simulation failed: ${sim.error}`);
   const tooBig = BigInt(sim.minResourceFee) + 1000n > MAX_FEE_FIELD;
@@ -106,7 +106,7 @@ export async function submit(source, op) {
   if (done.status !== "SUCCESS") throw new Error(`transaction ${sent.hash} ${done.status}`);
   const called = op.body?.invokeHostFunctionOp?.hostFunction?.invokeContract?.functionName;
   if (called) (fees[String(called)] ??= []).push(BigInt(done.resultXdr.feeCharged));
-  return { hash: sent.hash, raw: done.returnValue, value: done.returnValue ? scValToNative(done.returnValue) : undefined };
+  return { hash: sent.hash, fee: BigInt(done.resultXdr.feeCharged), raw: done.returnValue, value: done.returnValue ? scValToNative(done.returnValue) : undefined };
 }
 
 /**
