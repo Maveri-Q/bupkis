@@ -10,11 +10,11 @@ const PORT = 5210; // apart from the dev server, so both can run
 export default defineConfig({
   testDir: "tests/browser",
   testMatch: "*.e2e.ts",
-  workers: 1, // testnet and Friendbot are shared
-  timeout: 540_000,
+  workers: 2, // testnet and Friendbot are shared, so no more than this
+  timeout: 720_000,
   expect: { timeout: 90_000 },
   reporter: "list",
-  use: { baseURL: `http://localhost:${PORT}`, screenshot: "only-on-failure", ...(channel ? { channel } : {}) },
+  use: { baseURL: `http://localhost:${PORT}`, screenshot: "only-on-failure", actionTimeout: 90_000, ...(channel ? { channel } : {}) },
   webServer: {
     command: "npx vite build --outDir test-results/site && npx vite preview --outDir test-results/site",
     url: `http://localhost:${PORT}`,
