@@ -1,127 +1,200 @@
 # Bupkis
 
-Subscriptions that can only charge you for a month if you showed up that month.
+[![check](https://github.com/Maveri-Q/bupkis/actions/workflows/check.yml/badge.svg)](https://github.com/Maveri-Q/bupkis/actions/workflows/check.yml)
 
-> **Status: early.** The contracts and a working demo run on Stellar testnet.
-> Testnet only, with pretend money. **Not audited.**
+**Subscriptions that can only charge you for a month if you showed up.**
 
-## The rule
+You join a Pilates app for $9 a month. In March you forget it exists. On a card, you pay for March anyway.
+With Bupkis, the app asks for the $9 and is refused, because you never signed in that month. The app cannot get around
+it, because the rule is not the app's. It is a contract on Stellar, and the proof it wants is your fingerprint.
 
-A normal subscription charges you whether you use it or not. Here, the app needs proof that
-you came. The proof is a fingerprint (passkey) sign-in made in that month. No sign-in, no charge.
+**[Judge it in two minutes](https://bupkis.vercel.app/judge/)** (nothing to install) ·
+**[Try it with your own fingerprint](https://bupkis.vercel.app)** · [Every claim, and where to check it](docs/claims.md)
 
-- Forget a free trial, and it never turns into a charge.
-- Stay away for five months, then come back, and you pay for one month.
-- The price you agreed never changes, and each plan has a ceiling you set.
-- You cancel in one step. The app has no say.
+![The opening page: No show, no charge](docs/front.png)
+
+> Stellar testnet only, with pretend money. **Not audited.** Built from scratch for Stellar Hacks: Full Orbit; the
+> first commit is from 22 December 2026.
+
+## Check it yourself
+
+| How | Time | You need |
+|---|---|---|
+| [The judge page](https://bupkis.vercel.app/judge/): press one button, then try to steal the $9 yourself | 2 minutes | Nothing |
+| `npm run judge`: the same checks in a terminal | 2 minutes | Node 22.12 or newer. No keys, no accounts |
+| [The real demo](https://bupkis.vercel.app): join, watch a fake charge get refused, then sign in and pay | 3 minutes | A fingerprint, face or PIN passkey |
+
+```sh
+git clone https://github.com/Maveri-Q/bupkis && cd bupkis && npm ci && npm run judge
+```
+
+A real run, shortened. A customer, Ada, joins Pilora, a made-up app that cheats:
+
+| | What happened | On Stellar |
+|---|---|---|
+| PASS | Ada joins and pays nothing yet | |
+| PASS | Pilora signs in as Ada with its own key: **refused** | [`72b083c2…`](https://stellar.expert/explorer/testnet/tx/72b083c24f3956ecfa98d05967b17c682c3442d10d698206c2aac6d0ff02220f) |
+| PASS | Pilora reuses the yes she gave when she joined: **refused** | [`fbaabed5…`](https://stellar.expert/explorer/testnet/tx/fbaabed596eaed9548682d00661bd1ce0a4d84f2e837702208dbd191c81e260f) |
+| PASS | Pilora gets her to sign on its own website: **refused** | [`bc673b0f…`](https://stellar.expert/explorer/testnet/tx/bc673b0f9db468a917c85d13bcff2ad2a8d29350ce50fbccb9b4f6bdc0f16cd1) |
+| PASS | Her device signs, but nobody touched it: **refused** | [`97ab31d8…`](https://stellar.expert/explorer/testnet/tx/97ab31d899bb9028c890ad0d74865b6aed55b9d174c59e140eec62b253c32ced) |
+| PASS | Ada really signs in: **$9 paid** | [`77b69bf0…`](https://stellar.expert/explorer/testnet/tx/77b69bf012575133eac232e3e8552b81636d17d732c44bad92f9a41f9af143ba) |
+| PASS | Pilora charges that month again: **refused** | [`edc0518d…`](https://stellar.expert/explorer/testnet/tx/edc0518dee490bedee86e86fd36736e9d176e24f73062a74925277505c158885) |
+| PASS | Next month she forgets, and Pilora reuses her old sign-in: **refused** | [`0061cd6e…`](https://stellar.expert/explorer/testnet/tx/0061cd6e6f72797b77908292d59937414e84ab567cebd871b1d8007527e0159b) |
+| PASS | Ada has $91 of her $100. The month she forgot cost $0 | |
+
+Each refusal was really sent to Stellar and failed there, so you can check it without trusting this page.
+Ada's key is made on the spot, so that you need no fingerprint. A real customer's key never leaves their device.
+
+![The judge page after a run: 9 of 9 passed](docs/judge.png)
+
+## Where to look for each judging point
+
+| Judged on | The short answer | See it |
+|---|---|---|
+| **Working product** | Live, and it runs on testnet from joining to cancelling. Refusals are real transactions, not messages on a screen | [Judge page](https://bupkis.vercel.app/judge/), [claims](docs/claims.md) |
+| **Innovation** | The customer's sign-in is the permission to charge. It is tied to one month, one customer and one app | [How it works](#how-it-works) |
+| **Market fit** | People who forget subscriptions, and apps that want a promise customers can check | [The problem](#the-problem), [Who it is for](#who-it-is-for) |
+| **Code quality** | 38 contract tests, 52 app tests, 7 browser tests on testnet, 28 attacks, and 25 bugs planted on purpose, all caught | [Check it](#run-it-and-test-it) |
+
+## The problem
+
+- **Six in ten people pay for something they are not using.** 59.9% have a paid subscription going unused each month,
+  and 70% have forgotten to cancel a free trial
+  ([Self Financial, 1,272 US adults, March 2026](https://www.self.inc/info/cost-of-unused-paid-subscriptions/)).
+- **Forgetting is worth a lot to companies.** Economists studying card payments estimate that it roughly doubles what
+  sellers earn from subscriptions ([American Economic Review, 2025](https://www.aeaweb.org/articles?id=10.1257/aer.20231612)).
+- **So you are asked to trust the one who gains.** A reminder app only helps you cancel sooner. The company still decides
+  whether to charge you.
 
 ## How it works
 
-1. **`contracts/pass`** is the customer's own account. Only their passkey opens it. The key that
-   proves a visit is the same key that guards the money, so a company cannot register a different one.
-2. **`contracts/billing`** serves every company and never holds money. Each month it makes a random
-   stamp that did not exist before. A visit must include that stamp, so it cannot be made early,
-   reused, or moved to another customer or shop.
-3. To charge, the company sends the visit to `bill`. The billing contract asks the customer's
-   account whether the visit is real, then moves the money straight to the company.
-   (The contracts call the company the `seller`.)
-
-A visit and a payment approval are signed differently, so neither can be used as the other.
-
-The demo's money is **`contracts/test-dollar`**: pretend dollars that anyone can mint, worth nothing.
-Each plan names its own token, so a real one could use a real digital dollar without changing the contract.
-
-## Why a contract, and not just a promise
-
-A company could promise "we don't charge idle members". Some do. But the customer has to trust it to
-keep its word and count honestly, and it can change its mind. Here the company cannot take the money
-at all without the customer's own sign-in from that month, and anyone can check every charge on Stellar.
-
-## Try it
-
-**Judging this? Open https://bupkis.vercel.app/judge/ and press one button.** No fingerprint, wallet or install.
-In about two minutes it plays a customer, Ada, and an app that cheats: nine checks, all on testnet, each refusal
-with a link to its record on Stellar. Then you play the cheating app and try to steal the $9.
-Ada's key is made in that page, so that you need no fingerprint. A real customer's never leaves their device.
-
-**The demo with your own fingerprint: https://bupkis.vercel.app** (testnet, pretend money). To run it yourself:
-
-```sh
-npm install
-npm run dev      # then open http://localhost:5200
+```mermaid
+sequenceDiagram
+  participant You as You (your passkey)
+  participant App as The app
+  participant S as Billing contract on Stellar
+  You->>S: Join once: this price, and never more than this limit
+  Note over S: Each month gets a new random stamp
+  You->>App: Sign in. Your fingerprint signs this month's stamp
+  App->>S: Charge, with that sign-in
+  S->>S: Your key? This month? Your sign-in page? Not paid yet?
+  S-->>App: Yes to all: $9 goes from you to the app
+  S-->>App: No to any: refused, $0
 ```
 
-You are the customer of Pilora, a made-up Pilates app, and you also get to push its buttons and try to
-charge yourself. A demo month is two minutes. You need a device with a fingerprint, face or PIN passkey, and Chrome or Edge:
-the demo uses `pass.localhost`, which some other browsers do not open.
+1. **Your account is a contract that only your passkey opens** ([`contracts/pass`](contracts/pass/src/lib.rs)). The key
+   that proves a visit is the same key that guards your money, so a company cannot register a different one.
+2. **Each month has a stamp that did not exist before** ([`contracts/billing`](contracts/billing/src/lib.rs)). A sign-in
+   must include it, so it cannot be made early, reused, or moved to another customer or app.
+3. **The app sends your sign-in with the charge.** The billing contract asks your account whether it is real, then moves
+   the money straight to the company. It never holds any.
 
-Every refused charge is also sent to Stellar for real, so each refusal has a public record you can open.
+"I was here" and "I agree to pay" are signed differently, so neither can be used as the other. You also get this:
+a forgotten free trial never turns into a charge, the price you agreed never goes up, and you cancel in one step.
 
-The sign-in page runs at its own address (`pass.localhost`), apart from the app (`localhost`).
-Browsers tie a passkey to the address it was made on, so the app's page cannot ask for it.
+## Why Stellar
+
+| What the rule needs | What Stellar gives |
+|---|---|
+| An account opened by a fingerprint, with no wallet to install | Contract accounts, and passkey signatures checked by the network itself |
+| A company that can charge later, but only up to a limit | Token approvals with a maximum and an end date |
+| A stamp nobody can know in advance | Randomness inside contracts |
+| Charging $9 without losing it to fees | Under 0.005 XLM a charge, and under 0.02 XLM to join (testnet, 23 December 2026, printed by `npm run attack`) |
+
+## Who has to be trusted with what
+
+| | Can | Cannot |
+|---|---|---|
+| **The app** | Ask for this month's money, with your sign-in | Charge without it, charge twice, raise your price, stop you cancelling |
+| **The sign-in page** | Ask your device for your fingerprint | See your key, which stays on your device. You do have to trust that this page is the real one |
+| **Bupkis** | Nothing with your money: the billing contract has no owner and no way to change its code | Take a cut, or switch the rule off |
+
+The sign-in page has its own web address, because browsers tie a passkey to the address it was made on. The app's page
+cannot ask for it.
+
+## What is real
+
+| Part | Today |
+|---|---|
+| The contracts, every charge and every refusal | **Real**, on Stellar testnet |
+| Passkey sign-in in the demo | **Real**: your own device and fingerprint |
+| Ada on the judge page | **Pretend person**, real contracts. Her key is made in the page |
+| The dollars | **Pretend**: [`contracts/test-dollar`](contracts/test-dollar/src/lib.rs), which anyone can mint. A plan can name any Stellar token instead |
+| Pilora, the Pilates app | **Made up** |
+| A month | **Two minutes** in the demo, 75 seconds on the judge page. The contract allows anything from a minute to a year |
+| Customers | **None yet** |
+
+## Who it is for
+
+**People** who join things and forget them. They need no wallet and no seed phrase, only the fingerprint they already use.
+
+**Companies** whose members open the app: fitness, languages, courses, small tools. The honest trade: they lose the
+months people forget. In return, they can make a promise nobody has to take on trust. In
+[a study of over a million readers](https://marketing.wharton.upenn.edu/wp-content/uploads/2026/02/Strulov-Shlain-Avner-PAPER-Subscriptions.pdf),
+35% fewer people started a trial when it renewed by itself, although those trials still earned slightly more per reader.
+
+**Who does something like it:** Slack [credits members who stop using it](https://slack.com/help/articles/218915077-fair-billing-policy).
+That is generous, but Slack counts the visits and Slack can change its mind. Here the customer's own fingerprint is the
+count.
 
 ## Add it to an app
 
-`package/` is what a company installs: three calls, for its page and its server. See
-[package/README.md](package/README.md). `examples/company` is a complete small company that uses it.
-With `npm run dev` running, start it in another window and open http://localhost:5300:
-
-```sh
-npm run example
+```js
+// your server, once
+const plan = await openPlan(company, { dollars: 9, freeMonths: 1 });
+// your page, when a customer signs in
+const visit = await signIn(SIGN_IN_PAGE, sub);
+// your server: Stellar refuses it if they didn't come this month
+await charge(company, plan, sub, visit);
 ```
 
-## Check it
+[package/README.md](package/README.md) has the rest, and [`examples/company`](examples/company) is a complete small company that uses it.
+It is not on npm yet.
+
+## Run it and test it
 
 ```sh
-npm test                          # page logic, and sending on a bad network
-npm run test:browser              # a real browser on testnet: the whole story, a late payment, three people at once,
-                                  # the example company, and the judge page with every fake it offers; about 12 minutes
-npm run attack                    # a dishonest company against the contracts on testnet, about 10 minutes
-cargo test                        # contract tests
-python scripts/planted_bugs.py    # breaks the contracts on purpose; the tests must notice
+npm ci
+npm run dev                       # then open http://localhost:5200 in Chrome or Edge
+npm run example                   # the example company, in another window: http://localhost:5300
 ```
 
-`npm run attack` needs the contracts built first: `stellar contract build`.
-The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or run
-`npx playwright install chromium` once.
+```sh
+npm test                          # 52 tests: page logic, and sending on a bad network
+cargo test                        # 38 contract tests
+npm run test:browser              # 7 tests in a real browser on testnet, about 12 minutes
+npm run attack                    # 28 checks of a dishonest company on testnet, about 10 minutes
+python scripts/planted_bugs.py    # breaks the contracts in 25 ways; the tests must notice each one
+```
 
-## Where things are
+`npm run attack` needs `stellar contract build` first. The browser commands use Edge (`BROWSER_CHANNEL=msedge` for
+`test:browser`), or run `npx playwright install chromium` once.
 
-- `src/pass`: the sign-in page. `src/shop`: the opening page and the demo. `src/bridge.ts`: how the two talk.
-- `src/judge`: the judge page. It uses the same billing and account code as the demo.
-- `src/billing`, `src/stellar`: calls to the contracts. `src/company`: the package, built from this same code.
-- `scripts/build-sites.mjs`: builds the two websites. They need two addresses, so that the app can never ask for
-  your passkey itself.
-- `scripts/testnet-attacks.mjs`: the dishonest company. `scripts/deploy.mjs`: puts the contracts on testnet.
-  `scripts/keep-alive.mjs`: stops testnet from putting them to sleep.
-- `src/machine`: the receipt printer, drawn with WebGL2 and no library. Without a graphics chip it becomes a flat picture.
-- `src/brand/font`: Instrument Sans, under the SIL Open Font License.
+**On testnet:** billing [`CDZOTXXZ…`](https://stellar.expert/explorer/testnet/contract/CDZOTXXZJECXMY7SCXL7T3LIRPXFPNOIJHP6BKD4CDC343FN7HTCYRXS),
+pretend dollars [`CBECJAOD…`](https://stellar.expert/explorer/testnet/contract/CBECJAODW6Z35HF4OTTIIW7XO6MO62T36R66RABDSZHVAF3X6SRSXDZ7).
+The code hashes are in [`src/deployed.json`](src/deployed.json).
 
 ## Known limits
 
-- The automatic tests use the browser's test passkey, not a real finger on a phone.
-- A company could build a fake copy of the sign-in page and talk someone into making an account
-  there. The contracts cannot stop that, just as a bank cannot stop a fake bank website.
-- A visit proves someone signed in, not that they enjoyed or used the service for long.
-- If a month ends while a payment is on its way, nothing is taken and the customer has to sign in again.
-  In the demo, where a month is two minutes, you may see this.
-- It does not suit services you use without signing in, such as storage or insurance.
-- Anyone can make a new account, so one person could take a free trial more than once.
-- Spending approvals on Stellar run out and must be renewed (`renew`).
-- A customer needs digital dollars on Stellar first. The demo hands out pretend ones; we have not built a way
-  to add real money.
-- One sign-in counts as using the app that month, however short it was.
-- Network fees on testnet were small when last measured (23 December 2026): about 0.01 XLM to join and under
-  0.004 XLM to charge a month. Testnet prices move a lot: the day before, joining cost about 16 XLM with a
-  different test token. We have not priced every call on the main network.
-- Records of customers who stay away go to sleep after about a week and wake on the next call.
-  That is tested in the local simulator, not yet by waiting a week on testnet.
-- If someone loses their passkey, there is no recovery. A passkey synced to another device can find
-  its account again with "I already have one", but we have not tested that on two real devices.
-- The demo keeps throwaway testnet keys in the browser to pay network fees. They hold no real money.
-- The monthly stamp uses Stellar's built-in randomness. We have not studied whether a network
-  validator could influence it.
+- **The automatic tests use the browser's test passkey**, not a finger on a real phone.
+- **A fake sign-in page is still a danger**, just as a fake bank website is. The contracts cannot stop that.
+- **Lose your passkey and there is no recovery** yet.
+- **You need digital dollars on Stellar first.** We have not built a way to add real money.
+- **A visit proves you signed in**, not that you enjoyed it. It does not suit storage or insurance.
+
+The full list, including what we have not tested: [docs/limits.md](docs/limits.md).
+
+## Where things are
+
+```
+contracts/pass          the customer's account        contracts/billing    plans, months, charges
+contracts/test-dollar   pretend money                 package/             what a company installs
+src/pass                the sign-in page              src/shop             the opening page and the demo
+src/judge               the judge page                src/machine          the receipt printer (WebGL2, no library)
+src/billing, src/stellar   calls to the contracts     src/company          the package's code
+scripts/                deploy, attacks, planted bugs, the two websites, keeping testnet awake
+```
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). The font has its own licence, next to it.
+[MIT](LICENSE). The font is Instrument Sans, under the SIL Open Font License in [`src/brand/font`](src/brand/font).

@@ -18,6 +18,7 @@
     "test": "vitest run",
     "test:contract": "cargo test",
     "test:browser": "playwright test",
+    "judge": "node scripts/judge.mjs",
     "attack": "node scripts/testnet-attacks.mjs"
   },
   "dependencies": {
