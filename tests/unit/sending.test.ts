@@ -1,7 +1,7 @@
 import type { Transaction } from "@stellar/stellar-sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { explain } from "../../src/billing/billing.ts";
-import { patiently, server, submit } from "../../src/stellar/client.ts";
+import { fundWithFriendbot, patiently, server, submit } from "../../src/stellar/client.ts";
 
 const tx = {} as Transaction;
 /** Plays these answers in order, then keeps giving the last one. An Error is thrown. */
@@ -72,4 +72,23 @@ describe("answers cut off half-way", () => {
     await vi.runAllTimersAsync();
     expect(await problem).toBe("Stellar is not answering. Check your internet connection, then try again.");
   });
+});
+
+describe("free test money on a bad network", () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+  const fund = async (arrived: boolean) => {
+    const list = [() => { throw new TypeError("Failed to fetch"); }, () => new Response("", { status: 400 })];
+    vi.stubGlobal("fetch", vi.fn(async () => (list.shift() ?? (() => new Response("", { status: 400 })))()));
+    let asked = 0;
+    vi.spyOn(server, "getAccount").mockImplementation((async () => {
+      if (arrived && ++asked > 3) return {}; // not visible at once
+      throw new Error("Account not found: G");
+    }) as never);
+    const result = fundWithFriendbot("G").then(() => "funded", (e: Error) => e.message);
+    await vi.runAllTimersAsync();
+    return result;
+  };
+  it("notices money that arrived although the answer was lost", async () => expect(await fund(true)).toBe("funded"));
+  it("still says so when it never arrived", async () => expect(await fund(false)).toContain("Friendbot could not send"));
 });

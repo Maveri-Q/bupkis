@@ -150,6 +150,8 @@ export async function fundWithFriendbot(publicKey: string): Promise<void> {
     } catch (e) {
       last = String(e);
     }
+    // It refuses an account it has already funded, so a first answer that got lost looks like a refusal.
+    if (await accountExists(publicKey).catch(() => false)) return;
     await sleep(2000);
   }
   throw new Error(`Friendbot could not send test XLM (${last}).`);

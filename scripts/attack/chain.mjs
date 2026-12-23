@@ -57,10 +57,8 @@ export async function newAccount() {
   const key = Keypair.random();
   for (let i = 0; i < 4; i++) {
     const got = await fetch(`https://friendbot.stellar.org/?addr=${key.publicKey()}`).catch(() => null);
-    if (got?.ok) {
-      await account(key.publicKey());
-      return key;
-    }
+    // It refuses an account it has already funded, so after a lost answer the account itself is the proof.
+    if (await account(key.publicKey(), got?.ok ? 8 : 1).catch(() => null)) return key;
     await sleep(3000);
   }
   throw new Error(`Friendbot did not fund ${key.publicKey()}`);
