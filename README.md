@@ -39,6 +39,8 @@ at all without the customer's own sign-in from that month, and anyone can check 
 
 ## Try it
 
+**Live demo: https://bupkis.vercel.app** (testnet, pretend money). To run it yourself:
+
 ```sh
 npm install
 npm run dev      # then open http://localhost:5200
