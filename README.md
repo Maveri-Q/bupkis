@@ -28,6 +28,15 @@ you came. The proof is a fingerprint (passkey) sign-in made in that month. No si
 
 A visit and a payment approval are signed differently, so neither can be used as the other.
 
+The demo's money is **`contracts/test-dollar`**: pretend dollars that anyone can mint, worth nothing.
+Each plan names its own token, so a real one could use a real digital dollar without changing the contract.
+
+## Why a contract, and not just a promise
+
+A company could promise "we don't charge idle members". Some do. But the customer has to trust it to
+keep its word and count honestly, and it can change its mind. Here the company cannot take the money
+at all without the customer's own sign-in from that month, and anyone can check every charge on Stellar.
+
 ## Try it
 
 ```sh
@@ -44,11 +53,22 @@ Every refused charge is also sent to Stellar for real, so each refusal has a pub
 The sign-in page runs at its own address (`pass.localhost`), apart from the app (`localhost`).
 Browsers tie a passkey to the address it was made on, so the app's page cannot ask for it.
 
+## Add it to an app
+
+`package/` is what a company installs: three calls, for its page and its server. See
+[package/README.md](package/README.md). `examples/company` is a complete small company that uses it.
+With `npm run dev` running, start it in another window and open http://localhost:5300:
+
+```sh
+npm run example
+```
+
 ## Check it
 
 ```sh
 npm test                          # page logic, and sending on a bad network
-npm run test:browser              # a real browser on testnet: the whole story, a late payment, three people at once; about 5 minutes
+npm run test:browser              # a real browser on testnet: the whole story, a late payment, three people at once,
+                                  # and the example company; about 5 minutes
 npm run attack                    # a dishonest company against the contracts on testnet
 cargo test                        # contract tests
 python scripts/planted_bugs.py    # breaks the contracts on purpose; the tests must notice
@@ -61,7 +81,8 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 ## Where things are
 
 - `src/pass`: the sign-in page. `src/shop`: the opening page and the demo. `src/bridge.ts`: how the two talk.
-- `src/billing`, `src/stellar`: calls to the contracts.
+- `src/billing`, `src/stellar`: calls to the contracts. `src/company`: the package, built from this same code.
+- `scripts/testnet-attacks.mjs`: the dishonest company. `scripts/deploy.mjs`: puts the contracts on testnet.
 - `src/machine`: the receipt printer, drawn with WebGL2 and no library. Without a graphics chip it becomes a flat picture.
 - `src/brand/font`: Instrument Sans, under the SIL Open Font License.
 
@@ -76,6 +97,9 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 - It does not suit services you use without signing in, such as storage or insurance.
 - Anyone can make a new account, so one person could take a free trial more than once.
 - Spending approvals on Stellar run out and must be renewed (`renew`).
+- A customer needs digital dollars on Stellar first. The demo hands out pretend ones; we have not built a way
+  to add real money.
+- One sign-in counts as using the app that month, however short it was.
 - Testnet storage is expensive at the moment: subscribing cost about 16 XLM there and charging a
   month 0.3 XLM or less. A dry run on the main network priced a 30-day spending approval at
   0.008 XLM, against 24 on testnet. We have not priced the other calls there.
@@ -86,3 +110,7 @@ The browser commands use Edge (`BROWSER_CHANNEL=msedge` for `test:browser`), or 
 - The demo keeps throwaway testnet keys in the browser to pay network fees. They hold no real money.
 - The monthly stamp uses Stellar's built-in randomness. We have not studied whether a network
   validator could influence it.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). The font has its own licence, next to it.

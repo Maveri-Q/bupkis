@@ -66,17 +66,17 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   await expect(news).toContainText("This month is free");
   await closed;
 
-  await expect(page.getByText("Your pass holds 100 XLM")).toBeVisible();
+  await expect(page.getByText("Your pass holds $100")).toBeVisible();
 
   // a new month, and nobody came
-  await expect(page.getByRole("heading", { name: "You forgot to come" })).toBeVisible({ timeout: 130_000 });
+  await expect(page.getByRole("heading", { name: "You haven’t come yet" })).toBeVisible({ timeout: 130_000 });
   await page.getByRole("button", { name: "Charge without a sign-in" }).click();
   await expect(news).toContainText("Refused. That signature was not made with your fingerprint key.");
   expect(await failedOnStellar()).toContain('secp256r1');
   await page.getByRole("button", { name: "Reuse your last sign-in" }).click();
   await expect(news).toContainText("Refused. That sign-in was not made by you, for this month.");
   expect(await failedOnStellar()).toContain('"contract":11');
-  await expect(page.getByText("Your pass holds 100 XLM")).toBeVisible();
+  await expect(page.getByText("Your pass holds $100")).toBeVisible();
   await page.screenshot({ path: "test-results/4-refused.png", fullPage: true });
 
   // they come back, early enough in a month to pay for it and then be asked twice
@@ -85,9 +85,9 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   await expect(win.getByRole("heading")).toBeVisible();
   await win.screenshot({ path: "test-results/5-sign-in.png" });
   await win.getByRole("button", { name: "Sign in" }).click();
-  await expect(news).toContainText("9 XLM went to Pilora");
+  await expect(news).toContainText("$9 went to Pilora");
   await closed;
-  await expect(page.getByText("Your pass holds 91 XLM")).toBeVisible();
+  await expect(page.getByText("Your pass holds $91")).toBeVisible();
 
   // a sign-in window left open must not keep showing that this month costs nothing
   const sub = await page.evaluate(() => (JSON.parse(localStorage.getItem("shop")!) as { sub: number }).sub);
@@ -101,14 +101,14 @@ test("someone who forgets is never charged, whatever the app tries", async ({ pa
   expect(await failedOnStellar()).toContain('"contract":6');
 
   // next month the window left open asks for the money again, instead of still saying it is free
-  await expect(left.getByText("Signing in lets them charge you 9 XLM for this month.")).toBeVisible({ timeout: 130_000 });
+  await expect(left.getByText("Signing in lets them charge you $9 for this month.")).toBeVisible({ timeout: 130_000 });
   await left.close();
 
   // cancel without the app: straight on the sign-in page
   const mine = await context.newPage();
   await device.plugInto(mine);
   await mine.goto("http://pass.localhost:5210/pass/");
-  await expect(mine.getByRole("heading", { name: "91 XLM in your pass" })).toBeVisible();
+  await expect(mine.getByRole("heading", { name: "$91 in your pass" })).toBeVisible();
   await mine.screenshot({ path: "test-results/6-pass.png" });
   await mine.getByRole("button", { name: "Cancel subscription" }).click();
   await expect(mine.getByText("Cancelled.")).toBeVisible();

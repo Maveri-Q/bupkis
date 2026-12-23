@@ -32,7 +32,7 @@ test("a payment that arrives after its month has ended takes nothing, and says s
   await closed;
   expect(held).toBeGreaterThan(0);
   await expect(news.getByRole("link", { name: "See it on Stellar" })).toBeVisible();
-  await expect(page.getByText("Your pass holds 100 XLM")).toBeVisible();
+  await expect(page.getByText("Your pass holds $100")).toBeVisible();
   await page.screenshot({ path: "test-results/8-too-late.png" });
 
   // the new month works as usual
@@ -40,6 +40,6 @@ test("a payment that arrives after its month has ended takes nothing, and says s
   await enoughTime(page, 45);
   ({ win, closed } = await popup(context, page, device, "Sign in to Pilora"));
   await win.getByRole("button", { name: "Sign in" }).click();
-  await expect(news).toContainText("9 XLM went to Pilora");
+  await expect(news).toContainText("$9 went to Pilora");
   await closed;
 });
