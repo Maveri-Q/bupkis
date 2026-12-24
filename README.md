@@ -11,6 +11,8 @@ it, because the rule is not the app's. It is a contract on Stellar, and the proo
 **[Judge it in two minutes](https://bupkis.vercel.app/judge/)** (nothing to install) ·
 **[Try it with your own fingerprint](https://bupkis.vercel.app)** · [Every claim, and where to check it](docs/claims.md)
 
+- Demo video: https://youtu.be/8nJ5Ye1YZag
+
 ![The opening page: No show, no charge](docs/front.png)
 
 > Stellar testnet only, with pretend money. **Not audited.** Built from scratch for Stellar Hacks: Full Orbit; the
@@ -137,6 +139,37 @@ months people forget. In return, they can make a promise nobody has to take on t
 **Who does something like it:** Slack [credits members who stop using it](https://slack.com/help/articles/218915077-fair-billing-policy).
 That is generous, but Slack counts the visits and Slack can change its mind. Here the customer's own fingerprint is the
 count.
+
+## How Bupkis would earn
+
+This is a plan. Bupkis charges nobody today, and the price is a first guess that no company has been asked about.
+
+**We follow our own rule: no show, no charge.** A company would pay Bupkis about 20 cents for each month a customer really
+pays for, and nothing for the months they stay away. For that, we would run the sign-in page, send the charges and keep the
+receipts.
+
+| On a $9 month | The company pays |
+|---|---|
+| Customer stayed away | $0 |
+| Customer showed up, with Bupkis | About $0.20, plus a Stellar fee of under 0.005 XLM |
+| By card, whether they showed up or not | About $0.56 ([Stripe's standard US rate](https://stripe.com/pricing), 2.9% + $0.30) |
+
+With 1,000 members, half of them showing up, that is $100 a month. It would be a separate bill, so the contract still takes
+no cut. Turning digital dollars into money in a bank would cost the company extra, and that is not counted here.
+
+## Why a company would agree to this
+
+Not every company will. One that lives off forgotten months loses them here. For the others:
+
+- **Joining feels safe.** In
+  [a study of over a million readers](https://marketing.wharton.upenn.edu/wp-content/uploads/2026/02/Strulov-Shlain-Avner-PAPER-Subscriptions.pdf),
+  35% fewer people started a trial when it renewed by itself. To be fair, those trials still earned slightly more per
+  reader.
+- **The promise can be checked.** Any company can say it is fair. This one cannot charge you without your sign-in.
+- **Less to argue about.** "You charged me and I never even signed in" cannot happen. One card dispute costs a company
+  [$15 on Stripe](https://stripe.com/pricing), more than a $9 month.
+- **A quiet month is not a reason to leave.** It costs the customer $0. We think people will stay longer, but we have not
+  tested that.
 
 ## Add it to an app
 
