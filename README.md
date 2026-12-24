@@ -132,9 +132,7 @@ cannot ask for it.
 **People** who join things and forget them. They need no wallet and no seed phrase, only the fingerprint they already use.
 
 **Companies** whose members open the app: fitness, languages, courses, small tools. The honest trade: they lose the
-months people forget. In return, they can make a promise nobody has to take on trust. In
-[a study of over a million readers](https://marketing.wharton.upenn.edu/wp-content/uploads/2026/02/Strulov-Shlain-Avner-PAPER-Subscriptions.pdf),
-35% fewer people started a trial when it renewed by itself, although those trials still earned slightly more per reader.
+months people forget. In return, they can make a promise nobody has to take on trust.
 
 **Who does something like it:** Slack [credits members who stop using it](https://slack.com/help/articles/218915077-fair-billing-policy).
 That is generous, but Slack counts the visits and Slack can change its mind. Here the customer's own fingerprint is the
